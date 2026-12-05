@@ -56,19 +56,29 @@ $env:EXPO_PUBLIC_API_URL = "http://192.168.0.10:8080"
 npx expo start
 ```
 
+O app envia `X-Municipio` em todas as requisições. Em desenvolvimento o padrão é
+`demo` (município criado pelas migrações do backend). Para apontar para outro
+município:
+
+```powershell
+$env:EXPO_PUBLIC_MUNICIPIO = "slug-do-municipio"
+npx expo start
+```
+
 > O campo **Servidor** só aparece em desenvolvimento (`__DEV__`). Builds de APK e
-> produção exigem `EXPO_PUBLIC_API_URL` com **HTTPS** e ignoram qualquer endereço
-> salvo no aparelho. Tráfego HTTP sem TLS fica bloqueado no build
-> (`usesCleartextTraffic: false`).
+> produção exigem `EXPO_PUBLIC_API_URL` com **HTTPS** e `EXPO_PUBLIC_MUNICIPIO`
+> com o slug do município; ignoram qualquer endereço salvo no aparelho. Tráfego
+> HTTP sem TLS fica bloqueado no build (`usesCleartextTraffic: false`).
 
 ## 3. Gerar APK de teste
 
 **Opção A — EAS Build (na nuvem, recomendado)**
 
-Antes do build, configure `EXPO_PUBLIC_API_URL` no bloco `build.preview.env` do
-`eas.json` ou nas variáveis de ambiente do projeto no EAS. O valor precisa ser
-HTTPS. Definir a variável apenas no PowerShell local não garante que ela chegue
-ao servidor de build da EAS.
+Antes do build, configure `EXPO_PUBLIC_API_URL` e `EXPO_PUBLIC_MUNICIPIO` no
+bloco `build.preview.env` do `eas.json` ou nas variáveis de ambiente do projeto
+no EAS. A URL precisa ser HTTPS e o município é o slug cadastrado no backend.
+Definir as variáveis apenas no PowerShell local não garante que elas cheguem ao
+servidor de build da EAS.
 
 ```powershell
 npx eas-cli build -p android --profile preview
@@ -82,6 +92,7 @@ terminar, o link do arquivo aparece no terminal e em
 
 ```powershell
 $env:EXPO_PUBLIC_API_URL = "https://sua-api-de-homologacao.example"
+$env:EXPO_PUBLIC_MUNICIPIO = "slug-do-municipio"
 npx expo prebuild --platform android --clean
 cd android
 .\gradlew.bat assembleRelease
@@ -105,10 +116,10 @@ NDK 27.1.12297006). Defina `ANDROID_HOME` e o caminho do SDK em
 
 ## 4. Contas e segurança
 
-Não há credencial padrão no repositório. O administrador inicial é criado pelo
-backend a partir de `APP_ADMIN_EMAIL` e `APP_ADMIN_SENHA`, definidos no ambiente.
-No primeiro login, a conta é obrigada a trocar a senha antes de acessar o restante
-do sistema.
+Não há credencial padrão no repositório. O `SUPERADMIN` da plataforma é criado
+pelo backend a partir de `APP_SUPERADMIN_EMAIL` e `APP_SUPERADMIN_SENHA`,
+definidos no ambiente, e cadastra as prefeituras. No primeiro login, a conta é
+obrigada a trocar a senha antes de acessar o restante do sistema.
 
 O app:
 
@@ -123,7 +134,7 @@ O app:
 
 **Cidadão**
 - Login e cadastro com JWT (`/auth/login`, `/auth/cadastro`)
-- Feed de ocorrências com foto, status, urgência e comentários
+- Minhas ocorrências com foto, status, urgência e comentários
 - Nova ocorrência com câmera/galeria, GPS (`expo-location`) e endereço
 - Editar/apagar as próprias ocorrências, conforme permissões vindas da API
 - Histórico pessoal com resumo (total, em aberto, resolvidas)

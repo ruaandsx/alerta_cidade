@@ -232,7 +232,7 @@ export default function HomeScreen({ navigation }: Props) {
         </View>
 
         <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
-          Ocorrências ativas da população
+          Minhas ocorrências ativas
         </Text>
 
         {carregandoFeed ? (
@@ -245,7 +245,7 @@ export default function HomeScreen({ navigation }: Props) {
         ) : feed.length === 0 ? (
           <Vazio
             titulo="Nenhuma ocorrência ainda"
-            descricao="Quando alguém registrar um problema da cidade, ele aparece aqui."
+            descricao="Quando você registrar um problema, ele aparece aqui."
           />
         ) : (
           <View style={styles.lista}>

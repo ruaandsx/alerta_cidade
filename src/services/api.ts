@@ -25,6 +25,15 @@ const DESENVOLVIMENTO = typeof __DEV__ !== 'undefined' && __DEV__;
 const SUPORTA_SECURE_STORE = Platform.OS !== 'web';
 
 /**
+ * Slug do município que este build atende.
+ *
+ * A API identifica o município pelo header X-Municipio. Em desenvolvimento o
+ * padrão é `demo`, criado pelas migrações. Em build de produção, defina
+ * EXPO_PUBLIC_MUNICIPIO (um app por cidade).
+ */
+const MUNICIPIO_PADRAO = 'demo';
+
+/**
  * Porta padrão da API em desenvolvimento. A 8080 é a oficial, mas em algumas
  * máquinas ela já está ocupada; por isso o app também testa a 8082 e escolhe a
  * que responde com o /health da API.
@@ -51,6 +60,25 @@ let urlEmCache: string | null = null;
 function urlDoAmbiente(): string | null {
   const valor = (globalThis as any)?.process?.env?.EXPO_PUBLIC_API_URL as string | undefined;
   return valor && valor.trim() ? valor.trim() : null;
+}
+
+function municipioDoAmbiente(): string | null {
+  const valor = (globalThis as any)?.process?.env?.EXPO_PUBLIC_MUNICIPIO as string | undefined;
+  if (valor && valor.trim()) return valor.trim();
+  return DESENVOLVIMENTO ? MUNICIPIO_PADRAO : null;
+}
+
+/** Município enviado em todas as requisições; build de produção exige a variável. */
+export function obterMunicipio(): string {
+  const municipio = municipioDoAmbiente();
+
+  if (!municipio) {
+    throw new ApiError(
+      'Este build não tem EXPO_PUBLIC_MUNICIPIO configurado. Gere o app com o slug do município.',
+    );
+  }
+
+  return municipio;
 }
 
 function normalizarUrl(valor: string): string {
@@ -129,7 +157,14 @@ async function servidorResponde(url: string, limiteMs = 3000): Promise<boolean> 
   const timer = setTimeout(() => controlador.abort(), limiteMs);
 
   try {
-    const resposta = await fetch(`${url}/health`, { signal: controlador.signal });
+    const municipio = municipioDoAmbiente();
+    const headers: Record<string, string> = {};
+
+    if (municipio) {
+      headers['X-Municipio'] = municipio;
+    }
+
+    const resposta = await fetch(`${url}/health`, { signal: controlador.signal, headers });
     if (!resposta.ok) return false;
     const corpo = await resposta.text();
     return /"status"\s*:\s*"UP"/i.test(corpo);
@@ -308,6 +343,7 @@ export async function apiRequest<T = any>(
 
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    'X-Municipio': obterMunicipio(),
   };
 
   if (options.body !== undefined && !options.form) {
@@ -386,9 +422,17 @@ export async function fonteImagem(
 
   // O token vai apenas no cabeçalho Authorization. A API não aceita mais
   // ?token=, e a URL não deve carregar credencial em log/histórico.
+  const headers: Record<string, string> = {
+    'X-Municipio': obterMunicipio(),
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   return {
     uri: `${base}/ocorrencias/${ocorrenciaId}/imagem`,
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    headers,
   };
 }
 
