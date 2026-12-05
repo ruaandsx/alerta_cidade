@@ -97,9 +97,7 @@ export default function NewReportScreen({ navigation, route }: Props) {
       capturarLocalizacao(true);
     }
 
-    if (ocorrenciaEditando.imagemBase64) {
-      setImagemBase64(ocorrenciaEditando.imagemBase64);
-    } else if (ocorrenciaEditando.id && ocorrenciaEditando.temImagem !== false) {
+    if (ocorrenciaEditando.id && ocorrenciaEditando.temImagem !== false) {
       fonteImagem(ocorrenciaEditando.id, true)
         .then(setImagemExistente)
         .catch(() => {});
@@ -182,7 +180,14 @@ export default function NewReportScreen({ navigation, route }: Props) {
 
   function removerFoto() {
     setImagemBase64(null);
-    setImagemExistente(null);
+
+    if (ocorrenciaEditando?.id && ocorrenciaEditando.temImagem !== false) {
+      fonteImagem(ocorrenciaEditando.id, true)
+        .then(setImagemExistente)
+        .catch(() => setImagemExistente(null));
+    } else {
+      setImagemExistente(null);
+    }
   }
 
   async function enviar() {
@@ -393,17 +398,27 @@ export default function NewReportScreen({ navigation, route }: Props) {
                   accessibilityLabel="Foto anexada à ocorrência"
                 />
 
-                <Pressable
-                  onPress={removerFoto}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remover foto"
-                  style={({ pressed }) => [styles.remover, pressed && { opacity: 0.7 }]}
-                >
-                  <Ionicons name={ICONE.excluir} size={layout.icone['2']} color={cores.estado.erroTexto} />
-                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.removerTexto}>
-                    Remover foto
+                {imagemBase64 ? (
+                  <Pressable
+                    onPress={removerFoto}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remover foto"
+                    style={({ pressed }) => [styles.remover, pressed && { opacity: 0.7 }]}
+                  >
+                    <Ionicons
+                      name={ICONE.excluir}
+                      size={layout.icone['2']}
+                      color={cores.estado.erroTexto}
+                    />
+                    <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.removerTexto}>
+                      Remover foto
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.fotoNota}>
+                    A foto atual será mantida.
                   </Text>
-                </Pressable>
+                )}
               </View>
             ) : (
               <View style={styles.fotoBotoes}>
@@ -572,6 +587,11 @@ const styles = StyleSheet.create({
     gap: espaco['1'],
   },
   removerTexto: { ...tipografia.rotulo, color: cores.estado.erroTexto },
+  fotoNota: {
+    ...tipografia.legendaNormal,
+    color: cores.texto.secundario,
+    textAlign: 'center',
+  },
 
   urgencias: { flexDirection: 'row', gap: espaco['2'] },
   urgencia: {

@@ -13,13 +13,13 @@ export type UrgenciaOcorrencia = 'BAIXA' | 'MEDIA' | 'ALTA';
 
 export type StatusOcorrencia = 'RECEBIDO' | 'EM_ANALISE' | 'EM_ANDAMENTO' | 'RESOLVIDO';
 
-export type UsuarioResumo = {
-  id: number;
-  nome: string;
-  email: string;
-  role: string;
+export type AutorPublico = {
+  nomeExibicao: string;
+};
+
+export type ContatoAutor = {
+  email?: string | null;
   telefone?: string | null;
-  cidade?: string | null;
 };
 
 export type HistoricoOcorrencia = {
@@ -29,7 +29,6 @@ export type HistoricoOcorrencia = {
   statusAnteriorLabel?: string | null;
   statusNovoLabel?: string | null;
   observacao?: string | null;
-  usuarioId?: number | null;
   usuarioNome?: string | null;
   dataCriacao?: string;
 };
@@ -51,12 +50,12 @@ export type Ocorrencia = {
   statusLabel?: string;
   dataCriacao?: string;
   dataAtualizacao?: string;
-  usuario?: UsuarioResumo;
-  usuarioId?: number;
-  usuarioNome?: string;
+  autor?: AutorPublico;
+  contatoAutor?: ContatoAutor;
+  podeEditar?: boolean;
+  podeExcluir?: boolean;
   temImagem?: boolean;
   imagemUrl?: string | null;
-  imagemBase64?: string | null;
   imagemContentType?: string;
   totalComentarios?: number;
   historico?: HistoricoOcorrencia[];
@@ -89,7 +88,8 @@ export type Comentario = {
   texto: string;
   dataCriacao?: string;
   ocorrenciaId?: number;
-  usuario?: UsuarioResumo;
+  autor?: AutorPublico;
+  podeExcluir?: boolean;
 };
 
 export type Notificacao = {
@@ -137,11 +137,8 @@ export async function listarMinhasOcorrencias(
   return extrairLista<Ocorrencia>(dados);
 }
 
-export async function buscarOcorrencia(
-  id: number,
-  incluirImagem = false,
-): Promise<Ocorrencia> {
-  return await apiRequest(`/ocorrencias/${id}?incluirImagem=${incluirImagem}`);
+export async function buscarOcorrencia(id: number): Promise<Ocorrencia> {
+  return await apiRequest(`/ocorrencias/${id}`);
 }
 
 export async function criarOcorrencia(payload: OcorrenciaPayload): Promise<Ocorrencia> {

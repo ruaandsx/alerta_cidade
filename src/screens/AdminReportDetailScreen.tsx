@@ -236,7 +236,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
                 Criada por
               </Text>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.valor}>
-                {item.usuario?.nome || item.usuarioNome || 'Usuário'}
+                {item.autor?.nomeExibicao || 'Usuário'}
               </Text>
             </View>
 
@@ -245,7 +245,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
                 Contato
               </Text>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.valor}>
-                {item.usuario?.email || 'Sem e-mail'}
+                {item.contatoAutor?.email || 'Sem e-mail'}
               </Text>
             </View>
           </View>
@@ -347,7 +347,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
               <View key={c.id || i} style={styles.comentario}>
                 <View style={styles.avatar}>
                   <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avatarTexto}>
-                    {(c.usuario?.nome || 'U').substring(0, 2).toUpperCase()}
+                    {(c.autor?.nomeExibicao || 'U').substring(0, 2).toUpperCase()}
                   </Text>
                 </View>
 
@@ -358,7 +358,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
                       numberOfLines={1}
                       style={styles.comentarioNome}
                     >
-                      {c.usuario?.nome || 'Usuário'}
+                      {c.autor?.nomeExibicao || 'Usuário'}
                     </Text>
                     <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.comentarioData}>
                       {c.dataCriacao ? new Date(c.dataCriacao).toLocaleString('pt-BR') : ''}

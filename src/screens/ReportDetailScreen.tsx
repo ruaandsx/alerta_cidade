@@ -40,7 +40,6 @@ import {
   corStatus,
 } from '../services/ocorrenciaService';
 import { fonteImagem, FonteImagem } from '../services/api';
-import { getUsuarioLogado } from '../services/auth';
 
 export default function ReportDetailScreen({ route, navigation }: any) {
   const inicial: Ocorrencia = route?.params?.item || {};
@@ -49,17 +48,9 @@ export default function ReportDetailScreen({ route, navigation }: any) {
   const [comentarios, setComentarios] = useState<any[]>([]);
   const [novoComentario, setNovoComentario] = useState('');
   const [carregando, setCarregando] = useState(false);
-  const [usuario, setUsuario] = useState<{ id?: number; role?: string } | null>(null);
 
-  useEffect(() => {
-    getUsuarioLogado()
-      .then((u) => setUsuario(u ? { id: u.id, role: u.role } : null))
-      .catch(() => setUsuario(null));
-  }, []);
-
-  const donoId = item.usuarioId ?? item.usuario?.id;
-  const podeGerenciar =
-    usuario?.role === 'ADMIN' || (!!usuario?.id && !!donoId && usuario.id === donoId);
+  const podeEditar = !!item.podeEditar;
+  const podeExcluir = !!item.podeExcluir;
 
   useEffect(() => {
     carregar();
@@ -140,7 +131,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
         }
         onVoltar={() => navigation?.goBack?.()}
         acoes={
-          podeGerenciar ? (
+          podeExcluir ? (
             <Pressable
               onPress={apagar}
               accessibilityRole="button"
@@ -204,13 +195,13 @@ export default function ReportDetailScreen({ route, navigation }: any) {
               </Text>
             </View>
 
-            {!!item.usuario?.nome && (
+            {!!item.autor?.nomeExibicao && (
               <View style={styles.campoBloco}>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
                   Registrada por
                 </Text>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.texto}>
-                  {item.usuario.nome}
+                  {item.autor.nomeExibicao}
                 </Text>
               </View>
             )}
@@ -269,7 +260,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
             <View key={c.id || index} style={styles.comentarioRow}>
               <View style={styles.avatar}>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avatarTexto}>
-                  {(c.usuario?.nome || 'U').substring(0, 2).toUpperCase()}
+                  {(c.autor?.nomeExibicao || 'U').substring(0, 2).toUpperCase()}
                 </Text>
               </View>
 
@@ -280,7 +271,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
                     numberOfLines={1}
                     style={styles.comentarioNome}
                   >
-                    {c.usuario?.nome || 'Usuário'}
+                    {c.autor?.nomeExibicao || 'Usuário'}
                   </Text>
                   <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.comentarioData}>
                     {c.dataCriacao ? new Date(c.dataCriacao).toLocaleDateString('pt-BR') : ''}
@@ -317,20 +308,24 @@ export default function ReportDetailScreen({ route, navigation }: any) {
           </View>
         </View>
 
-        {podeGerenciar && (
+        {(podeEditar || podeExcluir) && (
           <View style={styles.acoesFinais}>
-            <Botao
-              titulo="Editar ocorrência"
-              icone={ICONE.editar}
-              onPress={() => navigation?.navigate('NewReport', { ocorrencia: item })}
-            />
+            {podeEditar && (
+              <Botao
+                titulo="Editar ocorrência"
+                icone={ICONE.editar}
+                onPress={() => navigation?.navigate('NewReport', { ocorrencia: item })}
+              />
+            )}
 
-            <Botao
-              titulo="Apagar ocorrência"
-              icone={ICONE.excluir}
-              variante="destrutivo"
-              onPress={apagar}
-            />
+            {podeExcluir && (
+              <Botao
+                titulo="Apagar ocorrência"
+                icone={ICONE.excluir}
+                variante="destrutivo"
+                onPress={apagar}
+              />
+            )}
           </View>
         )}
       </ScrollView>

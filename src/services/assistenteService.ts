@@ -19,7 +19,6 @@ export type InteracaoAssistente = {
 
 export type StatusAssistente = {
   iaDisponivel: boolean;
-  motor: string;
 };
 
 export type EstatisticasAssistente = {

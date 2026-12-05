@@ -36,7 +36,6 @@ import {
   Ocorrencia,
 } from '../services/ocorrenciaService';
 import { fonteImagem, FonteImagem } from '../services/api';
-import { getUsuarioLogado } from '../services/auth';
 
 type Props = { navigation?: any };
 
@@ -44,7 +43,6 @@ export default function HomeScreen({ navigation }: Props) {
   const [feed, setFeed] = useState<Ocorrencia[]>([]);
   const [imagens, setImagens] = useState<Record<number, FonteImagem | null>>({});
   const [imagensComFalha, setImagensComFalha] = useState<Record<number, boolean>>({});
-  const [usuario, setUsuario] = useState<{ id?: number; role?: string } | null>(null);
   const [carregandoFeed, setCarregandoFeed] = useState(true);
   const [atualizando, setAtualizando] = useState(false);
   const [erroFeed, setErroFeed] = useState(false);
@@ -53,19 +51,7 @@ export default function HomeScreen({ navigation }: Props) {
     [key: number]: any[];
   }>({});
 
-  const ehAdmin = usuario?.role === 'ADMIN';
-
-  function podeGerenciar(item: Ocorrencia): boolean {
-    if (ehAdmin) return true;
-    if (!usuario?.id || !item.usuarioId) return false;
-    return item.usuarioId === usuario.id;
-  }
-
   useEffect(() => {
-    getUsuarioLogado()
-      .then((u) => setUsuario(u ? { id: u.id, role: u.role } : null))
-      .catch(() => setUsuario(null));
-
     carregarFeed();
 
     const unsubscribe = navigation?.addListener?.('focus', () => {
@@ -154,30 +140,31 @@ export default function HomeScreen({ navigation }: Props) {
       },
     ];
 
-    if (podeGerenciar(item)) {
-      opcoes.push(
-        {
-          text: 'Editar ocorrência',
-          onPress: () => navigation?.navigate('NewReport', { ocorrencia: item }),
+    if (item.podeEditar) {
+      opcoes.push({
+        text: 'Editar ocorrência',
+        onPress: () => navigation?.navigate('NewReport', { ocorrencia: item }),
+      });
+    }
+
+    if (item.podeExcluir) {
+      opcoes.push({
+        text: 'Apagar ocorrência',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deletarOcorrencia(item.id as number);
+            carregarFeed(false);
+          } catch (error: any) {
+            Alert.alert(
+              'Erro',
+              error?.status === 403
+                ? 'Você só pode apagar as ocorrências que criou.'
+                : 'Não foi possível apagar a ocorrência.',
+            );
+          }
         },
-        {
-          text: 'Apagar ocorrência',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deletarOcorrencia(item.id as number);
-              carregarFeed(false);
-            } catch (error: any) {
-              Alert.alert(
-                'Erro',
-                error?.status === 403
-                  ? 'Você só pode apagar as ocorrências que criou.'
-                  : 'Não foi possível apagar a ocorrência.',
-              );
-            }
-          },
-        },
-      );
+      });
     }
 
     opcoes.push({ text: 'Cancelar', style: 'cancel' });
@@ -285,7 +272,7 @@ export default function HomeScreen({ navigation }: Props) {
                     <View key={comentario.id || index} style={styles.comentarioRow}>
                       <View style={styles.avatar}>
                         <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avatarTexto}>
-                          {(comentario.usuario?.nome || 'U').substring(0, 2).toUpperCase()}
+                          {(comentario.autor?.nomeExibicao || 'U').substring(0, 2).toUpperCase()}
                         </Text>
                       </View>
 
@@ -296,7 +283,7 @@ export default function HomeScreen({ navigation }: Props) {
                             numberOfLines={1}
                             style={styles.comentarioNome}
                           >
-                            {comentario.usuario?.nome || 'Usuário'}
+                            {comentario.autor?.nomeExibicao || 'Usuário'}
                           </Text>
                           <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.comentarioData}>
                             {comentario.dataCriacao

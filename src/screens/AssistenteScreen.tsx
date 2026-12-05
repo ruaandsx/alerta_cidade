@@ -57,7 +57,7 @@ export default function AssistenteScreen({ navigation }: Props) {
   const [sugestoes, setSugestoes] = useState<string[]>([]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [motor, setMotor] = useState('base-faq');
+  const [iaDisponivel, setIaDisponivel] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
@@ -66,8 +66,8 @@ export default function AssistenteScreen({ navigation }: Props) {
       .catch(() => setSugestoes([]));
 
     statusAssistente()
-      .then((status) => setMotor(status?.motor || 'base-faq'))
-      .catch(() => setMotor('base-faq'));
+      .then((status) => setIaDisponivel(!!status?.iaDisponivel))
+      .catch(() => setIaDisponivel(false));
   }, []);
 
   function rolarParaFim() {
@@ -116,7 +116,7 @@ export default function AssistenteScreen({ navigation }: Props) {
     }
   }
 
-  const rotuloMotor = motor === 'base-faq' ? 'Base de conhecimento' : `IA · ${motor}`;
+  const rotuloMotor = iaDisponivel ? 'Respostas com apoio de IA' : 'Base de conhecimento';
   const podeEnviar = !enviando && !!texto.trim();
 
   return (
