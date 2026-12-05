@@ -35,6 +35,8 @@ type Props = { navigation?: any };
 export default function MyDataScreen({ navigation }: Props) {
   const { usuario, carregando, recarregarUsuario } = useUsuarioLogado();
 
+  const senhaProvisoria = !!usuario?.precisaTrocarSenha;
+
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
   const [nascimento, setNascimento] = useState('');
@@ -57,6 +59,10 @@ export default function MyDataScreen({ navigation }: Props) {
     setNascimento(usuario.nascimento || '');
     setCidade(usuario.cidade || '');
   }, [usuario]);
+
+  useEffect(() => {
+    if (senhaProvisoria) setAbrirSenha(true);
+  }, [senhaProvisoria]);
 
   async function salvar() {
     if (nome.trim().length < 3) {
@@ -100,11 +106,32 @@ export default function MyDataScreen({ navigation }: Props) {
 
     try {
       setSalvandoSenha(true);
+      const eraProvisoria = !!usuario?.precisaTrocarSenha;
+      const papel = usuario?.role;
+
       await alterarSenha(senhaAtual, novaSenha);
       setSenhaAtual('');
       setNovaSenha('');
       setConfirmarSenha('');
       setAbrirSenha(false);
+      await recarregarUsuario().catch(() => {});
+
+      if (eraProvisoria) {
+        Alert.alert(
+          'Senha criada',
+          'Sua senha foi atualizada. Agora você pode usar o aplicativo.',
+          [
+            {
+              text: 'Continuar',
+              onPress: () =>
+                navigation?.replace?.(papel === 'ADMIN' ? 'AdminHome' : 'Home'),
+            },
+          ],
+          { cancelable: false },
+        );
+        return;
+      }
+
       Alert.alert('Senha alterada', 'Use a nova senha no próximo acesso.');
     } catch (e: any) {
       Alert.alert('Erro', e?.message || 'Não foi possível alterar a senha.');
@@ -162,75 +189,91 @@ export default function MyDataScreen({ navigation }: Props) {
             </View>
           </View>
 
-          <View style={styles.formulario}>
-            <Campo
-              rotulo="Nome completo"
-              valor={nome}
-              aoMudar={(texto) => {
-                setNome(texto);
-                if (erroNome) setErroNome('');
-              }}
-              placeholder="Como você quer ser chamado"
-              icone={ICONE.perfil}
-              capitalizacao="words"
-              erro={erroNome || undefined}
-              acessibilidadeLabel="Campo de nome completo"
-            />
+          {senhaProvisoria ? (
+            <View style={styles.avisoPendente}>
+              <Ionicons name="lock-closed" size={layout.icone['2']} color={cores.estado.avisoTexto} />
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avisoPendenteTexto}>
+                Sua senha é provisória. Defina uma nova senha abaixo para liberar o restante
+                do aplicativo.
+              </Text>
+            </View>
+          ) : null}
 
-            <Campo
-              rotulo="E-mail"
-              valor={usuario?.email || ''}
-              aoMudar={() => {}}
-              editavel={false}
-              icone={ICONE.email}
-              ajuda="O e-mail de acesso não pode ser alterado por aqui."
-              acessibilidadeLabel="E-mail da conta"
-            />
+          {!senhaProvisoria ? (
+            <>
+              <View style={styles.formulario}>
+                <Campo
+                  rotulo="Nome completo"
+                  valor={nome}
+                  aoMudar={(texto) => {
+                    setNome(texto);
+                    if (erroNome) setErroNome('');
+                  }}
+                  placeholder="Como você quer ser chamado"
+                  icone={ICONE.perfil}
+                  capitalizacao="words"
+                  erro={erroNome || undefined}
+                  acessibilidadeLabel="Campo de nome completo"
+                />
 
-            <Campo
-              rotulo="Telefone"
-              valor={telefone}
-              aoMudar={setTelefone}
-              placeholder="(81) 99999-9999"
-              icone={ICONE.telefone}
-              teclado="phone-pad"
-              acessibilidadeLabel="Campo de telefone"
-            />
+                <Campo
+                  rotulo="E-mail"
+                  valor={usuario?.email || ''}
+                  aoMudar={() => {}}
+                  editavel={false}
+                  icone={ICONE.email}
+                  ajuda="O e-mail de acesso não pode ser alterado por aqui."
+                  acessibilidadeLabel="E-mail da conta"
+                />
 
-            <Campo
-              rotulo="Data de nascimento"
-              valor={nascimento}
-              aoMudar={setNascimento}
-              placeholder="dd/mm/aaaa"
-              icone="calendar-outline"
-              teclado="numbers-and-punctuation"
-              acessibilidadeLabel="Data de nascimento"
-            />
+                <Campo
+                  rotulo="Telefone"
+                  valor={telefone}
+                  aoMudar={setTelefone}
+                  placeholder="(81) 99999-9999"
+                  icone={ICONE.telefone}
+                  teclado="phone-pad"
+                  acessibilidadeLabel="Campo de telefone"
+                />
 
-            <Campo
-              rotulo="Cidade"
-              valor={cidade}
-              aoMudar={setCidade}
-              placeholder="Onde você mora"
-              icone={ICONE.localizacao}
-              capitalizacao="words"
-              acessibilidadeLabel="Cidade"
-            />
-          </View>
+                <Campo
+                  rotulo="Data de nascimento"
+                  valor={nascimento}
+                  aoMudar={setNascimento}
+                  placeholder="dd/mm/aaaa"
+                  icone="calendar-outline"
+                  teclado="numbers-and-punctuation"
+                  acessibilidadeLabel="Data de nascimento"
+                />
 
-          <Botao
-            titulo={salvando ? 'Salvando...' : 'Salvar alterações'}
-            icone="checkmark"
-            onPress={salvar}
-            carregando={salvando}
-          />
+                <Campo
+                  rotulo="Cidade"
+                  valor={cidade}
+                  aoMudar={setCidade}
+                  placeholder="Onde você mora"
+                  icone={ICONE.localizacao}
+                  capitalizacao="words"
+                  acessibilidadeLabel="Cidade"
+                />
+              </View>
+
+              <Botao
+                titulo={salvando ? 'Salvando...' : 'Salvar alterações'}
+                icone="checkmark"
+                onPress={salvar}
+                carregando={salvando}
+              />
+            </>
+          ) : null}
 
           <View style={styles.senhaCard}>
             <Pressable
-              onPress={() => setAbrirSenha((v) => !v)}
+              onPress={() => {
+                if (!senhaProvisoria) setAbrirSenha((v) => !v);
+              }}
               accessibilityRole="button"
               accessibilityLabel="Alterar senha"
-              accessibilityState={{ expanded: abrirSenha }}
+              accessibilityState={{ expanded: abrirSenha, disabled: senhaProvisoria }}
               style={({ pressed }) => [styles.senhaTopo, pressed && { opacity: 0.75 }]}
             >
               <View style={styles.senhaIcone}>
@@ -239,18 +282,24 @@ export default function MyDataScreen({ navigation }: Props) {
 
               <View style={styles.senhaTexto}>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.senhaTitulo}>
-                  Alterar senha
+                  {senhaProvisoria ? 'Defina sua nova senha' : 'Alterar senha'}
                 </Text>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.senhaDesc}>
-                  {abrirSenha ? 'Preencha para trocar' : 'Proteja o acesso à sua conta'}
+                  {senhaProvisoria
+                    ? 'Obrigatório no primeiro acesso'
+                    : abrirSenha
+                      ? 'Preencha para trocar'
+                      : 'Proteja o acesso à sua conta'}
                 </Text>
               </View>
 
-              <Ionicons
-                name={abrirSenha ? 'chevron-up' : 'chevron-down'}
-                size={layout.icone['2']}
-                color={cores.texto.secundario}
-              />
+              {!senhaProvisoria ? (
+                <Ionicons
+                  name={abrirSenha ? 'chevron-up' : 'chevron-down'}
+                  size={layout.icone['2']}
+                  color={cores.texto.secundario}
+                />
+              ) : null}
             </Pressable>
 
             {abrirSenha ? (
@@ -357,6 +406,20 @@ const styles = StyleSheet.create({
   papel: { marginTop: espaco['1'] },
 
   formulario: { gap: espaco['4'] },
+
+  avisoPendente: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: espaco['2'],
+    backgroundColor: cores.estado.avisoFundo,
+    borderRadius: raio['3'],
+    padding: espaco['3'],
+  },
+  avisoPendenteTexto: {
+    ...tipografia.corpoPequeno,
+    color: cores.estado.avisoTexto,
+    flex: 1,
+  },
 
   senhaCard: {
     backgroundColor: cores.superficie.base,

@@ -1,11 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiRequest } from './api';
+import {
+  apiRequest,
+  limparPerfilLocal,
+  limparToken,
+  obterToken,
+  salvarToken,
+} from './api';
 
 export type UsuarioLogado = {
   id: number;
   nome: string;
   email: string;
   role: string;
+  /** Obriga a troca de senha antes de usar as demais rotas. */
+  precisaTrocarSenha?: boolean;
+  // Dados completos vêm de /auth/me em memória; não ficam salvos no aparelho.
   telefone?: string | null;
   nascimento?: string | null;
   cidade?: string | null;
@@ -20,6 +29,7 @@ export type RespostaLogin = {
   nome: string;
   email: string;
   role: string;
+  precisaTrocarSenha?: boolean;
 };
 
 function normalizarRespostaAuth(data: any, tokenRecebido?: string): UsuarioLogado {
@@ -31,6 +41,7 @@ function normalizarRespostaAuth(data: any, tokenRecebido?: string): UsuarioLogad
     nome: base?.nome || 'Usuário',
     email: base?.email || '',
     role: base?.role || 'USER',
+    precisaTrocarSenha: !!base?.precisaTrocarSenha,
     telefone: base?.telefone ?? null,
     nascimento: base?.nascimento ?? null,
     cidade: base?.cidade ?? null,
@@ -39,7 +50,22 @@ function normalizarRespostaAuth(data: any, tokenRecebido?: string): UsuarioLogad
   };
 }
 
-async function salvarSessao(data: any, tokenRecebido?: string) {
+/** Só o necessário para abrir o app e rotear; o resto vem do backend. */
+function perfilMinimo(usuario: UsuarioLogado): UsuarioLogado {
+  return {
+    id: usuario.id,
+    nome: usuario.nome,
+    email: usuario.email,
+    role: usuario.role,
+    precisaTrocarSenha: !!usuario.precisaTrocarSenha,
+  };
+}
+
+async function salvarPerfil(usuario: UsuarioLogado): Promise<void> {
+  await AsyncStorage.setItem('usuario', JSON.stringify(perfilMinimo(usuario)));
+}
+
+async function salvarSessao(data: any, tokenRecebido?: string): Promise<UsuarioLogado> {
   const usuario = normalizarRespostaAuth(data, tokenRecebido);
   const token = usuario.token;
 
@@ -47,8 +73,8 @@ async function salvarSessao(data: any, tokenRecebido?: string) {
     throw new Error('Token não recebido pelo backend.');
   }
 
-  await AsyncStorage.setItem('token', token);
-  await AsyncStorage.setItem('usuario', JSON.stringify(usuario));
+  await salvarToken(token);
+  await salvarPerfil(usuario);
 
   return usuario;
 }
@@ -82,7 +108,22 @@ export async function login(email: string, senha: string): Promise<UsuarioLogado
 export async function getUsuarioLogado(): Promise<UsuarioLogado | null> {
   try {
     const raw = await AsyncStorage.getItem('usuario');
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+
+    const dados = JSON.parse(raw);
+
+    // Versões antigas guardavam o perfil completo e o token junto. Limpa a
+    // cópia antiga e mantém apenas o mínimo.
+    const perfil = perfilMinimo({
+      id: dados?.id,
+      nome: dados?.nome || 'Usuário',
+      email: dados?.email || '',
+      role: dados?.role || 'USER',
+      precisaTrocarSenha: !!dados?.precisaTrocarSenha,
+    });
+
+    await AsyncStorage.setItem('usuario', JSON.stringify(perfil));
+    return perfil;
   } catch {
     return null;
   }
@@ -90,12 +131,12 @@ export async function getUsuarioLogado(): Promise<UsuarioLogado | null> {
 
 export async function carregarUsuarioDoBackend(): Promise<UsuarioLogado> {
   const data = await apiRequest<any>('/auth/me');
-  const token = (await AsyncStorage.getItem('token')) || undefined;
+  const token = (await obterToken()) || undefined;
 
   const usuario = normalizarRespostaAuth(data, token);
-  await AsyncStorage.setItem('usuario', JSON.stringify({ ...data, ...usuario, token }));
+  await salvarPerfil(usuario);
 
-  return { ...usuario, ...data, token };
+  return usuario;
 }
 
 export async function atualizarUsuarioLogado(dados: {
@@ -109,10 +150,10 @@ export async function atualizarUsuarioLogado(dados: {
     body: dados,
   });
 
-  const token = (await AsyncStorage.getItem('token')) || undefined;
+  const token = (await obterToken()) || undefined;
   const usuario = normalizarRespostaAuth(data, token);
 
-  await AsyncStorage.setItem('usuario', JSON.stringify(usuario));
+  await salvarPerfil(usuario);
 
   return usuario;
 }
@@ -122,14 +163,18 @@ export async function alterarSenha(senhaAtual: string, novaSenha: string): Promi
     method: 'PUT',
     body: { senhaAtual, novaSenha },
   });
+
+  const atual = await getUsuarioLogado();
+  if (atual) {
+    await salvarPerfil({ ...atual, precisaTrocarSenha: false });
+  }
 }
 
 export async function logout(): Promise<void> {
-  await AsyncStorage.removeItem('token');
-  await AsyncStorage.removeItem('usuario');
+  await limparToken();
+  await limparPerfilLocal();
 }
 
 export async function estaLogado(): Promise<boolean> {
-  const token = await AsyncStorage.getItem('token');
-  return !!token;
+  return !!(await obterToken());
 }

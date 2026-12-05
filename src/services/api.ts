@@ -1,25 +1,33 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 /**
  * Endereço da API.
  *
- * Ordem de prioridade:
- *  1. Endereço salvo pelo usuário (tela de login → "Servidor")
- *  2. Variável de ambiente EXPO_PUBLIC_API_URL
- *  3. IP da máquina que está servindo o Expo (funciona automático no Expo Go)
- *  4. localhost:8080
+ * Desenvolvimento (Expo Go):
+ *  1. Endereço salvo na tela de login → "Servidor"
+ *  2. EXPO_PUBLIC_API_URL
+ *  3. IP da máquina que está servindo o Expo
+ *
+ * Build de produção:
+ *  - usa exclusivamente EXPO_PUBLIC_API_URL, obrigatoriamente HTTPS;
+ *  - ignora qualquer endereço salvo no aparelho;
+ *  - não descobre servidor na rede local.
  */
 
 const CHAVE_URL = 'apiUrl';
 const CHAVE_TOKEN = 'token';
+const CHAVE_USUARIO = 'usuario';
+
+const DESENVOLVIMENTO = typeof __DEV__ !== 'undefined' && __DEV__;
+const SUPORTA_SECURE_STORE = Platform.OS !== 'web';
 
 /**
- * Porta padrão da API. A 8080 é a oficial, mas em algumas máquinas de
- * desenvolvimento ela já está ocupada por outro programa (foi o que impedia
- * o cadastro: o app batia em outro servidor e recebia 404). Por isso o app
- * testa também a 8082 e escolhe a que responde com o /health da API.
+ * Porta padrão da API em desenvolvimento. A 8080 é a oficial, mas em algumas
+ * máquinas ela já está ocupada; por isso o app também testa a 8082 e escolhe a
+ * que responde com o /health da API.
  */
 const PORTA_API = 8080;
 const PORTA_API_ALT = 8082;
@@ -40,11 +48,24 @@ export class ApiError extends Error {
 
 let urlEmCache: string | null = null;
 
+function urlDoAmbiente(): string | null {
+  const valor = (globalThis as any)?.process?.env?.EXPO_PUBLIC_API_URL as string | undefined;
+  return valor && valor.trim() ? valor.trim() : null;
+}
+
 function normalizarUrl(valor: string): string {
   let url = valor.trim();
 
   if (!url) return url;
-  if (!/^https?:\/\//i.test(url)) url = `http://${url}`;
+
+  if (!/^https?:\/\//i.test(url)) {
+    url = `${DESENVOLVIMENTO ? 'http' : 'https'}://${url}`;
+  }
+
+  if (!DESENVOLVIMENTO && !/^https:\/\//i.test(url)) {
+    throw new Error('Em produção, o endereço da API precisa usar HTTPS.');
+  }
+
   url = url.replace(/\/+$/, '');
 
   const semProtocolo = url.replace(/^https?:\/\//i, '');
@@ -73,6 +94,15 @@ function hostDoExpo(): string | null {
 }
 
 function urlPadrao(): string {
+  const ambiente = urlDoAmbiente();
+  if (ambiente) return normalizarUrl(ambiente);
+
+  if (!DESENVOLVIMENTO) {
+    throw new Error(
+      'Este build não tem EXPO_PUBLIC_API_URL configurada. Gere o app com a URL HTTPS da API.',
+    );
+  }
+
   const host = hostDoExpo();
 
   if (host) {
@@ -84,18 +114,11 @@ function urlPadrao(): string {
     return `http://${normalizado}:${PORTA_API}`;
   }
 
-  // Build próprio (APK): usa o endereço embutido no app.json em extra.apiUrl.
-  const embutida = (Constants.expoConfig?.extra as any)?.apiUrl;
-
-  if (typeof embutida === 'string' && embutida.trim()) {
-    return normalizarUrl(embutida);
-  }
-
   if (Platform.OS === 'android') return `http://10.0.2.2:${PORTA_API}`;
   return `http://localhost:${PORTA_API}`;
 }
 
-/** Mesmo host da URL padrão, na porta alternativa. */
+/** Mesmo host da URL padrão, na porta alternativa (só desenvolvimento). */
 function urlPadraoAlternativa(): string {
   return urlPadrao().replace(new RegExp(`:${PORTA_API}$`), `:${PORTA_API_ALT}`);
 }
@@ -118,22 +141,15 @@ async function servidorResponde(url: string, limiteMs = 3000): Promise<boolean> 
 }
 
 /**
- * Endereços possíveis, em ordem de preferência:
- *  1. IP da máquina do Expo na porta alternativa (8082), onde esta API costuma subir
- *  2. IP da máquina do Expo na porta oficial (8080)
- *  3. extra.apiUrl / extra.apiUrlAlternativa (endereço embutido no app)
+ * Endereços possíveis em desenvolvimento, em ordem de preferência:
+ *  1. IP da máquina do Expo na porta alternativa (8082)
+ *  2. EXPO_PUBLIC_API_URL
+ *  3. IP da máquina do Expo na porta oficial (8080)
  *
  * A ordem é decidida pelo /health: quem responder com {"status":"UP"} vence.
  */
 function candidatosDeUrl(): string[] {
-  const extra = (Constants.expoConfig?.extra ?? {}) as any;
-  const lista = [
-    urlPadraoAlternativa(),
-    extra.apiUrl,
-    urlPadrao(),
-    extra.apiUrlAlternativa,
-    extra.apiUrlRemota,
-  ]
+  const lista = [urlPadraoAlternativa(), urlDoAmbiente(), urlPadrao()]
     .filter((valor): valor is string => typeof valor === 'string' && !!valor.trim())
     .map(normalizarUrl);
 
@@ -156,29 +172,40 @@ async function descobrirUrl(): Promise<string> {
 export async function obterApiUrl(forcar = false): Promise<string> {
   if (!forcar && urlEmCache) return urlEmCache;
 
-  try {
-    const salva = await AsyncStorage.getItem(CHAVE_URL);
-    if (salva) {
-      const normalizada = normalizarUrl(salva);
+  if (DESENVOLVIMENTO) {
+    try {
+      const salva = await AsyncStorage.getItem(CHAVE_URL);
+      if (salva) {
+        const normalizada = normalizarUrl(salva);
 
-      // Endereço salvo que não responde mais (mudou de rede, servidor subiu em
-      // outra porta) é descartado em vez de quebrar todo o app.
-      if (await servidorResponde(normalizada)) {
-        urlEmCache = normalizada;
-        return urlEmCache;
+        // Endereço salvo que não responde mais (mudou de rede, servidor subiu em
+        // outra porta) é descartado em vez de quebrar todo o app.
+        if (await servidorResponde(normalizada)) {
+          urlEmCache = normalizada;
+          return urlEmCache;
+        }
+
+        await AsyncStorage.removeItem(CHAVE_URL);
       }
-
-      await AsyncStorage.removeItem(CHAVE_URL);
+    } catch {
+      // segue para o padrão
     }
-  } catch {
-    // segue para o padrão
+  } else {
+    // Build de produção nunca confia em endereço salvo no aparelho.
+    await AsyncStorage.removeItem(CHAVE_URL).catch(() => {});
   }
 
-  const ambiente = (globalThis as any)?.process?.env?.EXPO_PUBLIC_API_URL as string | undefined;
+  const ambiente = urlDoAmbiente();
 
   if (ambiente) {
     urlEmCache = normalizarUrl(ambiente);
     return urlEmCache;
+  }
+
+  if (!DESENVOLVIMENTO) {
+    throw new ApiError(
+      'Este build não tem a URL da API configurada. Fale com o suporte do aplicativo.',
+    );
   }
 
   urlEmCache = await descobrirUrl();
@@ -191,6 +218,10 @@ export function esquecerUrlDetectada(): void {
 }
 
 export async function definirApiUrl(valor: string): Promise<string> {
+  if (!DESENVOLVIMENTO) {
+    throw new Error('O endereço do servidor só pode ser alterado em desenvolvimento.');
+  }
+
   const url = normalizarUrl(valor);
   await AsyncStorage.setItem(CHAVE_URL, url);
   urlEmCache = url;
@@ -198,25 +229,65 @@ export async function definirApiUrl(valor: string): Promise<string> {
 }
 
 export async function restaurarApiUrlPadrao(): Promise<string> {
+  if (!DESENVOLVIMENTO) {
+    throw new Error('O endereço do servidor só pode ser alterado em desenvolvimento.');
+  }
+
   await AsyncStorage.removeItem(CHAVE_URL);
   urlEmCache = null;
   return await obterApiUrl();
 }
 
+/**
+ * O token fica no SecureStore (Keychain/Keystore). A leitura abaixo também
+ * migra a sessão antiga que ainda estiver no AsyncStorage e apaga a cópia
+ * em texto plano.
+ */
 export async function obterToken(): Promise<string | null> {
+  if (SUPORTA_SECURE_STORE) {
+    try {
+      const seguro = await SecureStore.getItemAsync(CHAVE_TOKEN);
+      if (seguro) return seguro;
+    } catch {
+      // segue para a migração/fallback
+    }
+  }
+
   try {
-    return await AsyncStorage.getItem(CHAVE_TOKEN);
+    const legado = await AsyncStorage.getItem(CHAVE_TOKEN);
+    if (!legado) return null;
+
+    if (SUPORTA_SECURE_STORE) {
+      await SecureStore.setItemAsync(CHAVE_TOKEN, legado);
+    }
+
+    await AsyncStorage.removeItem(CHAVE_TOKEN);
+    return legado;
   } catch {
     return null;
   }
 }
 
-export async function limparToken(): Promise<void> {
-  try {
-    await AsyncStorage.removeItem(CHAVE_TOKEN);
-  } catch {
-    // ignora
+export async function salvarToken(token: string): Promise<void> {
+  if (SUPORTA_SECURE_STORE) {
+    await SecureStore.setItemAsync(CHAVE_TOKEN, token);
+    await AsyncStorage.removeItem(CHAVE_TOKEN).catch(() => {});
+    return;
   }
+
+  // Web não tem SecureStore; o alvo do app é Android/iOS.
+  await AsyncStorage.setItem(CHAVE_TOKEN, token);
+}
+
+export async function limparToken(): Promise<void> {
+  if (SUPORTA_SECURE_STORE) {
+    await SecureStore.deleteItemAsync(CHAVE_TOKEN).catch(() => {});
+  }
+  await AsyncStorage.removeItem(CHAVE_TOKEN).catch(() => {});
+}
+
+export async function limparPerfilLocal(): Promise<void> {
+  await AsyncStorage.removeItem(CHAVE_USUARIO).catch(() => {});
 }
 
 type RequestOptions = {
@@ -313,12 +384,10 @@ export async function fonteImagem(
 
   const [base, token] = await Promise.all([obterApiUrl(), obterToken()]);
 
-  const url = `${base}/ocorrencias/${ocorrenciaId}/imagem`;
-
-  // O token vai na query porque o <Image> do React Native não envia headers do
-  // jeito confiável em todas as plataformas/versões. O backend aceita os dois.
+  // O token vai apenas no cabeçalho Authorization. A API não aceita mais
+  // ?token=, e a URL não deve carregar credencial em log/histórico.
   return {
-    uri: token ? `${url}?token=${encodeURIComponent(token)}` : url,
+    uri: `${base}/ocorrencias/${ocorrenciaId}/imagem`,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   };
 }

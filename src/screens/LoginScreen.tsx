@@ -11,8 +11,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Constants from 'expo-constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import Botao from '../components/Botao';
 import Campo from '../components/Campo';
@@ -21,9 +19,6 @@ import { ICONE } from '../theme/icones';
 import { login } from '../services/authService';
 import { logout } from '../services/auth';
 import { obterApiUrl, definirApiUrl, restaurarApiUrlPadrao } from '../services/api';
-
-/** No APK (sem Expo Go) o endereço do servidor não é descoberto sozinho. */
-const BUILD_PROPRIO = !Constants.expoConfig?.hostUri;
 
 export default function LoginScreen({ navigation }: any) {
   const [email, setEmail] = useState('');
@@ -39,11 +34,6 @@ export default function LoginScreen({ navigation }: any) {
       .then(async (url) => {
         setServidorAtual(url);
         setServidor(url);
-
-        if (BUILD_PROPRIO) {
-          const salvo = await AsyncStorage.getItem('apiUrl');
-          if (!salvo) setMostrarServidor(true);
-        }
       })
       .catch(() => {});
   }, []);
@@ -58,14 +48,23 @@ export default function LoginScreen({ navigation }: any) {
       setCarregando(true);
       const usuario = await login(email.trim().toLowerCase(), senha);
 
+      if (usuario.precisaTrocarSenha) {
+        Alert.alert(
+          'Troca de senha obrigatória',
+          'Sua senha é provisória. Defina uma nova senha para continuar.',
+        );
+        navigation?.replace?.('MeusDados');
+        return;
+      }
+
       if (usuario.role === 'ADMIN') {
         navigation?.replace?.('AdminHome');
       } else {
         navigation?.replace?.('Home');
       }
     } catch (e: any) {
-      // Sem conexão? abre a configuração do servidor para facilitar.
-      if (!e?.status) setMostrarServidor(true);
+      // Sem conexão e em desenvolvimento? abre a configuração do servidor.
+      if (__DEV__ && !e?.status) setMostrarServidor(true);
       Alert.alert('Erro ao entrar', e?.message || 'Verifique seu e-mail e senha.');
     } finally {
       setCarregando(false);
@@ -173,51 +172,56 @@ export default function LoginScreen({ navigation }: any) {
             onPress={() => navigation?.navigate?.('Cadastro')}
           />
 
-          <Pressable
-            onPress={() => setMostrarServidor((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel="Configurar endereço do servidor"
-            accessibilityState={{ expanded: mostrarServidor }}
-            style={({ pressed }) => [styles.servidorToggle, pressed && { opacity: 0.6 }]}
-          >
-            <Ionicons name={ICONE.dados} size={layout.icone['1']} color={cores.texto.secundario} />
-            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.servidorLink}>
-              Servidor: {servidorAtual || 'detectando...'}
-            </Text>
-            <Ionicons
-              name={mostrarServidor ? 'chevron-up' : 'chevron-down'}
-              size={layout.icone['1']}
-              color={cores.texto.secundario}
-            />
-          </Pressable>
+          {__DEV__ && (
+            <>
+              <Pressable
+                onPress={() => setMostrarServidor((v) => !v)}
+                accessibilityRole="button"
+                accessibilityLabel="Configurar endereço do servidor"
+                accessibilityState={{ expanded: mostrarServidor }}
+                style={({ pressed }) => [styles.servidorToggle, pressed && { opacity: 0.6 }]}
+              >
+                <Ionicons name={ICONE.dados} size={layout.icone['1']} color={cores.texto.secundario} />
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.servidorLink}>
+                  Servidor: {servidorAtual || 'detectando...'}
+                </Text>
+                <Ionicons
+                  name={mostrarServidor ? 'chevron-up' : 'chevron-down'}
+                  size={layout.icone['1']}
+                  color={cores.texto.secundario}
+                />
+              </Pressable>
 
-          {mostrarServidor && (
-            <View style={styles.servidorBox}>
-              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.servidorTitulo}>
-                Endereço da API
-              </Text>
-              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.servidorAjuda}>
-                Use o IP do computador que está rodando a API, por exemplo 192.168.1.63:8082.
-              </Text>
+              {mostrarServidor && (
+                <View style={styles.servidorBox}>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.servidorTitulo}>
+                    Endereço da API (somente desenvolvimento)
+                  </Text>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.servidorAjuda}>
+                    Use o IP do computador que está rodando a API, por exemplo 192.168.0.10:8080.
+                    Este campo não existe no build de produção.
+                  </Text>
 
-              <Campo
-                valor={servidor}
-                aoMudar={setServidor}
-                placeholder="http://192.168.1.63:8082"
-                capitalizacao="none"
-                teclado="url"
-                acessibilidadeLabel="Endereço da API"
-              />
+                  <Campo
+                    valor={servidor}
+                    aoMudar={setServidor}
+                    placeholder="http://192.168.0.10:8080"
+                    capitalizacao="none"
+                    teclado="url"
+                    acessibilidadeLabel="Endereço da API"
+                  />
 
-              <Botao
-                titulo={salvandoServidor ? 'Salvando...' : 'Salvar endereço'}
-                variante="secundario"
-                onPress={salvarServidor}
-                carregando={salvandoServidor}
-              />
+                  <Botao
+                    titulo={salvandoServidor ? 'Salvando...' : 'Salvar endereço'}
+                    variante="secundario"
+                    onPress={salvarServidor}
+                    carregando={salvandoServidor}
+                  />
 
-              <Botao titulo="Restaurar padrão" variante="texto" onPress={usarPadrao} />
-            </View>
+                  <Botao titulo="Restaurar padrão" variante="texto" onPress={usarPadrao} />
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
