@@ -69,6 +69,7 @@ export const ICONE = {
   busca: 'search-outline',
   atualizar: 'refresh-outline',
   excluir: 'trash-outline',
+  arquivar: 'archive-outline',
   editar: 'pencil-outline',
   sair: 'log-out-outline',
   escudo: 'shield-checkmark-outline',

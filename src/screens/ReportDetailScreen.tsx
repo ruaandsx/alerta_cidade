@@ -30,7 +30,7 @@ import {
 } from '../theme/tokens';
 import { ICONE, iconeOcorrencia } from '../theme/icones';
 import {
-  deletarOcorrencia,
+  cancelarOcorrencia,
   buscarOcorrencia,
   listarComentarios,
   criarComentario,
@@ -51,7 +51,8 @@ export default function ReportDetailScreen({ route, navigation }: any) {
   const [carregando, setCarregando] = useState(false);
 
   const podeEditar = !!item.podeEditar;
-  const podeExcluir = !!item.podeExcluir;
+  const podeCancelar = !!item.podeCancelar;
+  const arquivada = !!item.arquivada;
 
   useEffect(() => {
     carregar();
@@ -78,23 +79,31 @@ export default function ReportDetailScreen({ route, navigation }: any) {
     }
   }
 
-  function apagar() {
-    Alert.alert('Apagar ocorrência', 'Tem certeza que deseja apagar esta ocorrência?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Apagar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deletarOcorrencia(item.id as number);
-            Alert.alert('Pronto', 'Ocorrência apagada.');
-            navigation?.navigate('Home');
-          } catch (error: any) {
-            Alert.alert('Erro', error?.message || 'Não foi possível apagar a ocorrência.');
-          }
+  function cancelar() {
+    Alert.alert(
+      'Cancelar solicitação',
+      'A solicitação será cancelada e sairá da fila de atendimento. Deseja continuar?',
+      [
+        { text: 'Voltar', style: 'cancel' },
+        {
+          text: 'Cancelar solicitação',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const atualizada = await cancelarOcorrencia(item.id as number);
+              setItem(atualizada);
+              Alert.alert('Solicitação cancelada', 'Você pode acompanhá-la em Canceladas.');
+              navigation?.navigate('Home');
+            } catch (error: any) {
+              Alert.alert(
+                'Erro',
+                error?.message || 'Não foi possível cancelar a solicitação.',
+              );
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   }
 
   async function comentar() {
@@ -132,11 +141,11 @@ export default function ReportDetailScreen({ route, navigation }: any) {
         }
         onVoltar={() => navigation?.goBack?.()}
         acoes={
-          podeExcluir ? (
+          podeCancelar ? (
             <Pressable
-              onPress={apagar}
+              onPress={cancelar}
               accessibilityRole="button"
-              accessibilityLabel="Apagar ocorrência"
+              accessibilityLabel="Cancelar solicitação"
               hitSlop={4}
               style={({ pressed }) => [styles.acaoExcluir, pressed && { opacity: 0.6 }]}
             >
@@ -175,6 +184,22 @@ export default function ReportDetailScreen({ route, navigation }: any) {
             <SeloUrgencia urgencia={item.urgencia} />
             <SeloAtraso atrasada={item.atrasada} />
           </View>
+
+          {arquivada ? (
+            <View style={styles.avisoArquivada}>
+              <Ionicons
+                name="archive-outline"
+                size={layout.icone['2']}
+                color={cores.estado.avisoTexto}
+              />
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avisoArquivadaTexto}>
+                {item.motivoArquivamentoLabel
+                  ? `Solicitação ${item.motivoArquivamentoLabel.toLowerCase()}.`
+                  : 'Solicitação arquivada.'}
+                {item.observacaoArquivamento ? ` ${item.observacaoArquivamento}` : ''}
+              </Text>
+            </View>
+          ) : null}
 
           {item.secretaria?.nome ? (
             <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secretaria}>
@@ -321,31 +346,33 @@ export default function ReportDetailScreen({ route, navigation }: any) {
             </View>
           ))}
 
-          <View style={styles.envioLinha}>
-            <TextInput
-              style={styles.comentarioInput}
-              placeholder="Escreva um comentário..."
-              placeholderTextColor={cores.texto.placeholder}
-              value={novoComentario}
-              onChangeText={setNovoComentario}
-              maxFontSizeMultiplier={FONTE_MAXIMA}
-              accessibilityLabel="Campo de comentário"
-              multiline
-            />
+          {!arquivada && (
+            <View style={styles.envioLinha}>
+              <TextInput
+                style={styles.comentarioInput}
+                placeholder="Escreva um comentário..."
+                placeholderTextColor={cores.texto.placeholder}
+                value={novoComentario}
+                onChangeText={setNovoComentario}
+                maxFontSizeMultiplier={FONTE_MAXIMA}
+                accessibilityLabel="Campo de comentário"
+                multiline
+              />
 
-            <Pressable
-              onPress={comentar}
-              accessibilityRole="button"
-              accessibilityLabel="Enviar comentário"
-              hitSlop={4}
-              style={({ pressed }) => [styles.enviar, pressed && { opacity: 0.8 }]}
-            >
-              <Ionicons name={ICONE.enviar} size={layout.icone['2']} color={cores.texto.inverso} />
-            </Pressable>
-          </View>
+              <Pressable
+                onPress={comentar}
+                accessibilityRole="button"
+                accessibilityLabel="Enviar comentário"
+                hitSlop={4}
+                style={({ pressed }) => [styles.enviar, pressed && { opacity: 0.8 }]}
+              >
+                <Ionicons name={ICONE.enviar} size={layout.icone['2']} color={cores.texto.inverso} />
+              </Pressable>
+            </View>
+          )}
         </View>
 
-        {(podeEditar || podeExcluir) && (
+        {(podeEditar || podeCancelar) && (
           <View style={styles.acoesFinais}>
             {podeEditar && (
               <Botao
@@ -355,12 +382,12 @@ export default function ReportDetailScreen({ route, navigation }: any) {
               />
             )}
 
-            {podeExcluir && (
+            {podeCancelar && (
               <Botao
-                titulo="Apagar ocorrência"
+                titulo="Cancelar solicitação"
                 icone={ICONE.excluir}
                 variante="destrutivo"
-                onPress={apagar}
+                onPress={cancelar}
               />
             )}
           </View>
@@ -426,6 +453,15 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: espaco['2'],
   },
+  avisoArquivada: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: espaco['2'],
+    backgroundColor: cores.estado.avisoFundo,
+    borderRadius: raio['2'],
+    padding: espaco['3'],
+  },
+  avisoArquivadaTexto: { ...tipografia.corpoPequeno, color: cores.estado.avisoTexto, flex: 1 },
   campoBloco: { gap: 2, flex: 1 },
   linhaDupla: { flexDirection: 'row', gap: espaco['3'], flexWrap: 'wrap' },
   rotulo: { ...tipografia.legenda, color: cores.texto.secundario },

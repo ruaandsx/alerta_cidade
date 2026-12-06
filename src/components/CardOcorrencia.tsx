@@ -116,7 +116,20 @@ export default function CardOcorrencia({
         </View>
 
         <View style={styles.compactoDireita}>
-          <SeloStatus status={item.status} />
+          {item.arquivada ? (
+            <View style={styles.seloArquivada}>
+              <Ionicons
+                name={ICONE.arquivar}
+                size={layout.icone['1']}
+                color={cores.estado.avisoTexto}
+              />
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.seloArquivadaTexto}>
+                {item.motivoArquivamento === 'CANCELADA_PELO_CIDADAO' ? 'Cancelada' : 'Arquivada'}
+              </Text>
+            </View>
+          ) : (
+            <SeloStatus status={item.status} />
+          )}
           <SeloAtraso atrasada={item.atrasada} />
           <Ionicons
             name={ICONE.avancar}
@@ -166,7 +179,20 @@ export default function CardOcorrencia({
             >
               {tituloOcorrencia(item)}
             </Text>
-            <SeloStatus status={item.status} />
+            {item.arquivada ? (
+              <View style={styles.seloArquivada}>
+                <Ionicons
+                  name={ICONE.arquivar}
+                  size={layout.icone['1']}
+                  color={cores.estado.avisoTexto}
+                />
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.seloArquivadaTexto}>
+                  {item.motivoArquivamento === 'CANCELADA_PELO_CIDADAO' ? 'Cancelada' : 'Arquivada'}
+                </Text>
+              </View>
+            ) : (
+              <SeloStatus status={item.status} />
+            )}
           </View>
 
           <View style={styles.enderecoLinha}>
@@ -260,6 +286,16 @@ const styles = StyleSheet.create({
     color: cores.texto.principal,
     flexShrink: 1,
   },
+  seloArquivada: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco['1'],
+    paddingHorizontal: espaco['2'],
+    paddingVertical: 2,
+    borderRadius: raio.pill,
+    backgroundColor: cores.estado.avisoFundo,
+  },
+  seloArquivadaTexto: { ...tipografia.legenda, color: cores.estado.avisoTexto },
   enderecoLinha: {
     flexDirection: 'row',
     alignItems: 'center',

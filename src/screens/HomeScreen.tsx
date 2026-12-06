@@ -32,7 +32,7 @@ import {
   listarOcorrencias,
   listarComentarios,
   criarComentario,
-  deletarOcorrencia,
+  cancelarOcorrencia,
   Ocorrencia,
 } from '../services/ocorrenciaService';
 import { fonteImagem, FonteImagem } from '../services/api';
@@ -147,22 +147,33 @@ export default function HomeScreen({ navigation }: Props) {
       });
     }
 
-    if (item.podeExcluir) {
+    if (item.podeCancelar) {
       opcoes.push({
-        text: 'Apagar ocorrência',
+        text: 'Cancelar solicitação',
         style: 'destructive',
-        onPress: async () => {
-          try {
-            await deletarOcorrencia(item.id as number);
-            carregarFeed(false);
-          } catch (error: any) {
-            Alert.alert(
-              'Erro',
-              error?.status === 403
-                ? 'Você só pode apagar as ocorrências que criou.'
-                : 'Não foi possível apagar a ocorrência.',
-            );
-          }
+        onPress: () => {
+          Alert.alert(
+            'Cancelar solicitação',
+            'A solicitação será cancelada e sairá da fila de atendimento. Deseja continuar?',
+            [
+              { text: 'Voltar', style: 'cancel' },
+              {
+                text: 'Cancelar solicitação',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    await cancelarOcorrencia(item.id as number);
+                    carregarFeed(false);
+                  } catch (error: any) {
+                    Alert.alert(
+                      'Erro',
+                      error?.message || 'Não foi possível cancelar a solicitação.',
+                    );
+                  }
+                },
+              },
+            ],
+          );
         },
       });
     }

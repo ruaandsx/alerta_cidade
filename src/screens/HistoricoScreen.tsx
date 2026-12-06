@@ -30,6 +30,7 @@ type Resumo = { total: number; abertas: number; resolvidas: number };
 
 export default function HistoricoScreen({ navigation }: Props) {
   const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([]);
+  const [arquivadas, setArquivadas] = useState<Ocorrencia[]>([]);
   const [imagens, setImagens] = useState<Record<number, FonteImagem | null>>({});
   const [falhas, setFalhas] = useState<Record<number, boolean>>({});
   const [resumo, setResumo] = useState<Resumo>({ total: 0, abertas: 0, resolvidas: 0 });
@@ -49,12 +50,14 @@ export default function HistoricoScreen({ navigation }: Props) {
       if (mostrarLoading) setCarregando(true);
       setErro(false);
 
-      const [lista, estatisticas] = await Promise.all([
+      const [lista, canceladas, estatisticas] = await Promise.all([
         listarMinhasOcorrencias({ size: 100 }),
+        listarMinhasOcorrencias({ size: 100, arquivadas: true }),
         obterMinhasEstatisticas().catch(() => null),
       ]);
 
       setOcorrencias(lista);
+      setArquivadas(canceladas);
 
       if (estatisticas) {
         setResumo({
@@ -73,7 +76,7 @@ export default function HistoricoScreen({ navigation }: Props) {
         });
       }
 
-      const comImagem = lista.filter((item) => item.id && item.temImagem);
+      const comImagem = [...lista, ...canceladas].filter((item) => item.id && item.temImagem);
 
       const entradas = await Promise.all(
         comImagem.map(async (item) => {
@@ -90,6 +93,7 @@ export default function HistoricoScreen({ navigation }: Props) {
     } catch (e) {
       console.log('Erro ao carregar histórico:', e);
       setOcorrencias([]);
+      setArquivadas([]);
       setErro(true);
     } finally {
       setCarregando(false);
@@ -166,7 +170,7 @@ export default function HistoricoScreen({ navigation }: Props) {
             descricao="Não conseguimos buscar suas ocorrências agora."
             aoTentarDeNovo={() => carregar()}
           />
-        ) : ocorrencias.length === 0 ? (
+        ) : ocorrencias.length === 0 && arquivadas.length === 0 ? (
           <Vazio
             titulo="Nenhuma ocorrência ainda"
             descricao="Quando você registrar um problema da cidade, ele aparece aqui para acompanhamento."
@@ -188,6 +192,31 @@ export default function HistoricoScreen({ navigation }: Props) {
             ))}
           </View>
         )}
+
+        {!carregando && !erro && arquivadas.length > 0 ? (
+          <View style={styles.secao}>
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
+              Canceladas
+            </Text>
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoDescricao}>
+              Solicitações que você cancelou ou que a prefeitura arquivou.
+            </Text>
+
+            <View style={styles.lista}>
+              {arquivadas.map((item) => (
+                <CardOcorrencia
+                  key={item.id}
+                  item={item}
+                  imagem={falhas[item.id as number] ? null : item.id ? imagens[item.id] : null}
+                  onPress={() => navigation?.navigate?.('ReportDetail', { item })}
+                  aoFalharImagem={() =>
+                    setFalhas((prev) => ({ ...prev, [item.id as number]: true }))
+                  }
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
 
       <BarraInferior ativo="perfil" navigation={navigation} />
@@ -217,5 +246,8 @@ const styles = StyleSheet.create({
   resumoDivisor: { width: 1, height: 48, backgroundColor: cores.borda.suave },
   resumoValor: { ...tipografia.tituloTela, color: cores.texto.principal },
   resumoRotulo: { ...tipografia.legenda, color: cores.texto.secundario },
+  secao: { gap: espaco['2'] },
+  secaoTitulo: { ...tipografia.tituloSecao, color: cores.texto.principal },
+  secaoDescricao: { ...tipografia.corpoPequeno, color: cores.texto.secundario },
   lista: { gap: espaco['4'] },
 });

@@ -3,6 +3,7 @@ import {
   Alert,
   Image,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StatusBar,
@@ -31,15 +32,17 @@ import {
 import { ICONE, iconeOcorrencia } from '../theme/icones';
 import {
   atualizarStatusOcorrencia,
+  arquivarOcorrencia,
   buscarOcorrencia,
   criarComentario,
+  desarquivarOcorrencia,
   listarComentarios,
-  deletarOcorrencia,
   Ocorrencia,
   tituloOcorrencia,
   dataPrazo,
   rotuloStatus,
   rotuloUrgencia,
+  type MotivoArquivamento,
   type StatusOcorrencia,
 } from '../services/ocorrenciaService';
 import { fonteImagem, FonteImagem } from '../services/api';
@@ -78,11 +81,30 @@ const ACOES: Acao[] = [
   },
 ];
 
+type MotivoAdmin = Exclude<MotivoArquivamento, 'CANCELADA_PELO_CIDADAO'>;
+
+const MOTIVOS: { valor: MotivoAdmin; rotulo: string }[] = [
+  { valor: 'DUPLICADA', rotulo: 'Duplicada' },
+  { valor: 'INDEVIDA', rotulo: 'Indevida (spam, ofensa ou teste)' },
+  { valor: 'OUTRO', rotulo: 'Outro motivo' },
+];
+
 export default function AdminReportDetailScreen({ navigation, route }: Props) {
   const [item, setItem] = useState<Ocorrencia>(route?.params?.item || {});
   const [imagem, setImagem] = useState<FonteImagem | null>(null);
   const [comentarios, setComentarios] = useState<any[]>([]);
   const [resposta, setResposta] = useState('');
+
+  const [arquivando, setArquivando] = useState(false);
+  const [motivo, setMotivo] = useState<Exclude<MotivoArquivamento, 'CANCELADA_PELO_CIDADAO'>>(
+    'DUPLICADA',
+  );
+  const [observacao, setObservacao] = useState('');
+  const [salvandoArquivamento, setSalvandoArquivamento] = useState(false);
+
+  const arquivada = !!item.arquivada;
+  const podeArquivar = !!item.podeArquivar;
+  const podeDesarquivar = !!item.podeDesarquivar;
 
   useEffect(() => {
     carregarDetalhe();
@@ -151,25 +173,46 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
     }
   }
 
-  function excluir() {
-    Alert.alert('Excluir ocorrência', 'Tem certeza que deseja excluir?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deletarOcorrencia(item.id);
-            navigation?.navigate('AdminHome');
-          } catch {
-            Alert.alert(
-              'Erro',
-              'Não foi possível excluir. Verifique comentários/notificações vinculados.',
-            );
-          }
+  async function confirmarArquivamento() {
+    try {
+      setSalvandoArquivamento(true);
+      const atualizado = await arquivarOcorrencia(item.id as number, {
+        motivo,
+        observacao: motivo === 'OUTRO' ? observacao : undefined,
+      });
+      setItem(atualizado);
+      setArquivando(false);
+      setObservacao('');
+      Alert.alert(
+        'Solicitação arquivada',
+        'Ela saiu da fila, do feed e dos indicadores. Nada foi apagado.',
+      );
+    } catch (error: any) {
+      Alert.alert('Erro', error?.message || 'Não foi possível arquivar a solicitação.');
+    } finally {
+      setSalvandoArquivamento(false);
+    }
+  }
+
+  function desarquivar() {
+    Alert.alert(
+      'Desarquivar solicitação',
+      'Ela volta para a fila de atendimento. Deseja continuar?',
+      [
+        { text: 'Voltar', style: 'cancel' },
+        {
+          text: 'Desarquivar',
+          onPress: async () => {
+            try {
+              const atualizado = await desarquivarOcorrencia(item.id as number);
+              setItem(atualizado);
+            } catch (error: any) {
+              Alert.alert('Erro', error?.message || 'Não foi possível desarquivar.');
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   }
 
   return (
@@ -182,15 +225,21 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
         subtitulo={`ID: #${item.id ?? ''}`}
         onVoltar={() => navigation?.goBack?.()}
         acoes={
-          <Pressable
-            onPress={excluir}
-            accessibilityRole="button"
-            accessibilityLabel="Excluir ocorrência"
-            hitSlop={4}
-            style={({ pressed }) => [styles.acaoExcluir, pressed && { opacity: 0.6 }]}
-          >
-            <Ionicons name={ICONE.excluir} size={layout.icone['2']} color={cores.estado.erroTexto} />
-          </Pressable>
+          podeArquivar ? (
+            <Pressable
+              onPress={() => setArquivando(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Arquivar ocorrência"
+              hitSlop={4}
+              style={({ pressed }) => [styles.acaoArquivar, pressed && { opacity: 0.6 }]}
+            >
+              <Ionicons
+                name={ICONE.arquivar}
+                size={layout.icone['2']}
+                color={cores.estado.avisoTexto}
+              />
+            </Pressable>
+          ) : undefined
         }
       />
 
@@ -209,6 +258,33 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
             <SeloUrgencia urgencia={item.urgencia} />
             <SeloAtraso atrasada={item.atrasada} />
           </View>
+
+          {arquivada ? (
+            <View style={styles.avisoArquivada}>
+              <Ionicons
+                name={ICONE.arquivar}
+                size={layout.icone['2']}
+                color={cores.estado.avisoTexto}
+              />
+              <View style={styles.avisoArquivadaConteudo}>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avisoArquivadaTexto}>
+                  {item.motivoArquivamentoLabel
+                    ? `Arquivada: ${item.motivoArquivamentoLabel}.`
+                    : 'Solicitação arquivada.'}
+                  {item.observacaoArquivamento ? ` ${item.observacaoArquivamento}` : ''}
+                </Text>
+
+                {podeDesarquivar ? (
+                  <Botao
+                    titulo="Desarquivar"
+                    variante="secundario"
+                    icone="arrow-undo-outline"
+                    onPress={desarquivar}
+                  />
+                ) : null}
+              </View>
+            </View>
+          ) : null}
 
           <View style={styles.infoGrade}>
             <View style={styles.infoItem}>
@@ -271,52 +347,62 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
-          Ações administrativas
-        </Text>
-
-        <View style={styles.acoesGrade}>
-          {ACOES.map((acao) => (
-            <Pressable
-              key={acao.status}
-              onPress={() => mudarStatus(acao.status)}
-              accessibilityRole="button"
-              accessibilityLabel={`Marcar como ${acao.rotulo}`}
-              style={({ pressed }) => [
-                styles.acaoBotao,
-                { backgroundColor: acao.fundo },
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              <Ionicons name={acao.icone} size={layout.icone['2']} color={acao.cor} />
-              <Text
-                maxFontSizeMultiplier={FONTE_MAXIMA}
-                style={[styles.acaoBotaoTexto, { color: acao.cor }]}
-              >
-                {acao.rotulo}
-              </Text>
-            </Pressable>
-          ))}
-
-          <Pressable
-            onPress={excluir}
-            accessibilityRole="button"
-            accessibilityLabel="Excluir ocorrência"
-            style={({ pressed }) => [
-              styles.acaoBotao,
-              { backgroundColor: cores.estado.erroFundo },
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <Ionicons name={ICONE.excluir} size={layout.icone['2']} color={cores.estado.erroTexto} />
-            <Text
-              maxFontSizeMultiplier={FONTE_MAXIMA}
-              style={[styles.acaoBotaoTexto, { color: cores.estado.erroTexto }]}
-            >
-              Excluir
+        {!arquivada && (
+          <>
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
+              Ações administrativas
             </Text>
-          </Pressable>
-        </View>
+
+            <View style={styles.acoesGrade}>
+              {ACOES.map((acao) => (
+                <Pressable
+                  key={acao.status}
+                  onPress={() => mudarStatus(acao.status)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Marcar como ${acao.rotulo}`}
+                  style={({ pressed }) => [
+                    styles.acaoBotao,
+                    { backgroundColor: acao.fundo },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <Ionicons name={acao.icone} size={layout.icone['2']} color={acao.cor} />
+                  <Text
+                    maxFontSizeMultiplier={FONTE_MAXIMA}
+                    style={[styles.acaoBotaoTexto, { color: acao.cor }]}
+                  >
+                    {acao.rotulo}
+                  </Text>
+                </Pressable>
+              ))}
+
+              {podeArquivar ? (
+                <Pressable
+                  onPress={() => setArquivando(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Arquivar ocorrência"
+                  style={({ pressed }) => [
+                    styles.acaoBotao,
+                    { backgroundColor: cores.estado.avisoFundo },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <Ionicons
+                    name={ICONE.arquivar}
+                    size={layout.icone['2']}
+                    color={cores.estado.avisoTexto}
+                  />
+                  <Text
+                    maxFontSizeMultiplier={FONTE_MAXIMA}
+                    style={[styles.acaoBotaoTexto, { color: cores.estado.avisoTexto }]}
+                  >
+                    Arquivar
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </>
+        )}
 
         <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
           Descrição da ocorrência
@@ -352,21 +438,25 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
           />
         </View>
 
-        <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
-          Responder ao usuário
-        </Text>
+        {!arquivada && (
+          <>
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
+              Responder ao usuário
+            </Text>
 
-        <View style={styles.card}>
-          <Campo
-            valor={resposta}
-            aoMudar={setResposta}
-            placeholder="Digite uma resposta administrativa..."
-            multilinha
-            acessibilidadeLabel="Resposta ao usuário"
-          />
+            <View style={styles.card}>
+              <Campo
+                valor={resposta}
+                aoMudar={setResposta}
+                placeholder="Digite uma resposta administrativa..."
+                multilinha
+                acessibilidadeLabel="Resposta ao usuário"
+              />
 
-          <Botao titulo="Enviar resposta" icone={ICONE.enviar} onPress={responder} />
-        </View>
+              <Botao titulo="Enviar resposta" icone={ICONE.enviar} onPress={responder} />
+            </View>
+          </>
+        )}
 
         <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secaoTitulo}>
           Comentários ({comentarios.length})
@@ -410,17 +500,82 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
       </ScrollView>
 
       <BarraInferior tipo="admin" ativo="inicio" navigation={navigation} />
+
+      <Modal
+        visible={arquivando}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setArquivando(false)}
+      >
+        <View style={styles.modalFundo}>
+          <View style={styles.modalCard}>
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.modalTitulo}>
+              Arquivar solicitação
+            </Text>
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.modalDesc}>
+              A solicitação sai da fila, do feed e dos indicadores. Nada é apagado do banco.
+            </Text>
+
+            {MOTIVOS.map((opcao) => (
+              <Pressable
+                key={opcao.valor}
+                onPress={() => setMotivo(opcao.valor)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: motivo === opcao.valor }}
+                style={({ pressed }) => [
+                  styles.motivoOpcao,
+                  motivo === opcao.valor && styles.motivoOpcaoAtiva,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Ionicons
+                  name={motivo === opcao.valor ? 'radio-button-on' : 'radio-button-off'}
+                  size={layout.icone['2']}
+                  color={cores.marca.azul}
+                />
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.motivoTexto}>
+                  {opcao.rotulo}
+                </Text>
+              </Pressable>
+            ))}
+
+            {motivo === 'OUTRO' ? (
+              <Campo
+                valor={observacao}
+                aoMudar={setObservacao}
+                placeholder="Descreva o motivo"
+                multilinha
+                acessibilidadeLabel="Observação do arquivamento"
+              />
+            ) : null}
+
+            <View style={styles.modalAcoes}>
+              <Botao
+                titulo="Cancelar"
+                variante="secundario"
+                onPress={() => setArquivando(false)}
+              />
+              <Botao
+                titulo={salvandoArquivamento ? 'Arquivando...' : 'Arquivar'}
+                variante="destrutivo"
+                onPress={confirmarArquivamento}
+                carregando={salvandoArquivamento}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: cores.superficie.fundo },
-  acaoExcluir: {
+  acaoArquivar: {
     width: 48,
     height: 48,
     borderRadius: raio.pill,
-    backgroundColor: cores.estado.erroFundo,
+    backgroundColor: cores.estado.avisoFundo,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -455,6 +610,16 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: espaco['2'],
   },
+  avisoArquivada: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: espaco['2'],
+    backgroundColor: cores.estado.avisoFundo,
+    borderRadius: raio['2'],
+    padding: espaco['3'],
+  },
+  avisoArquivadaConteudo: { flex: 1, gap: espaco['2'] },
+  avisoArquivadaTexto: { ...tipografia.corpoPequeno, color: cores.estado.avisoTexto },
   infoGrade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco['3'] },
   infoItem: { width: '47%', gap: 2 },
   rotulo: { ...tipografia.legenda, color: cores.texto.secundario },
@@ -499,4 +664,36 @@ const styles = StyleSheet.create({
   comentarioNome: { ...tipografia.rotulo, color: cores.texto.principal, flex: 1 },
   comentarioData: { ...tipografia.legendaNormal, color: cores.texto.secundario },
   comentarioTexto: { ...tipografia.corpoPequeno, color: cores.texto.principal },
+
+  modalFundo: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    padding: espaco['4'],
+  },
+  modalCard: {
+    backgroundColor: cores.superficie.base,
+    borderRadius: raio['3'],
+    padding: espaco['4'],
+    gap: espaco['3'],
+    ...elevacao[2],
+  },
+  modalTitulo: { ...tipografia.tituloSecao, color: cores.texto.principal },
+  modalDesc: { ...tipografia.corpoPequeno, color: cores.texto.secundario },
+  motivoOpcao: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco['2'],
+    paddingVertical: espaco['2'],
+    paddingHorizontal: espaco['3'],
+    borderRadius: raio['2'],
+    borderWidth: 1,
+    borderColor: cores.borda.suave,
+  },
+  motivoOpcaoAtiva: {
+    borderColor: cores.marca.azul,
+    backgroundColor: cores.superficie.azul,
+  },
+  motivoTexto: { ...tipografia.corpo, color: cores.texto.principal, flex: 1 },
+  modalAcoes: { flexDirection: 'row', gap: espaco['2'] },
 });

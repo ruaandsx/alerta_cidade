@@ -44,6 +44,13 @@ export type ServicoOcorrencia = {
   nome: string;
 };
 
+/** Motivo do arquivamento feito pelo admin. O cidadão só cancela. */
+export type MotivoArquivamento =
+  | 'DUPLICADA'
+  | 'INDEVIDA'
+  | 'OUTRO'
+  | 'CANCELADA_PELO_CIDADAO';
+
 export type Ocorrencia = {
   id?: number;
   protocolo?: string;
@@ -73,7 +80,17 @@ export type Ocorrencia = {
   atrasada?: boolean;
   respostas?: RespostaOcorrencia[];
   podeEditar?: boolean;
+  /** Mantido por compatibilidade; a API não apaga mais ocorrências. */
   podeExcluir?: boolean;
+  /** O cidadão só pode cancelar enquanto a solicitação está RECEBIDO. */
+  podeCancelar?: boolean;
+  podeArquivar?: boolean;
+  podeDesarquivar?: boolean;
+  arquivada?: boolean;
+  arquivadaEm?: string | null;
+  motivoArquivamento?: MotivoArquivamento | null;
+  motivoArquivamentoLabel?: string | null;
+  observacaoArquivamento?: string | null;
   temImagem?: boolean;
   imagemUrl?: string | null;
   imagemContentType?: string;
@@ -103,6 +120,8 @@ export type FiltroOcorrencias = {
   urgencia?: UrgenciaOcorrencia;
   bairro?: string;
   busca?: string;
+  /** Em /minhas: true devolve só canceladas/arquivadas. */
+  arquivadas?: boolean;
   page?: number;
   size?: number;
 };
@@ -114,6 +133,8 @@ export type Comentario = {
   ocorrenciaId?: number;
   autor?: AutorPublico;
   podeExcluir?: boolean;
+  removido?: boolean;
+  removidoEm?: string | null;
 };
 
 export type Notificacao = {
@@ -179,8 +200,29 @@ export async function atualizarOcorrencia(
   return await apiRequest(`/ocorrencias/${id}`, { method: 'PUT', body: payload });
 }
 
-export async function deletarOcorrencia(id: number): Promise<void> {
-  await apiRequest(`/ocorrencias/${id}`, { method: 'DELETE' });
+/** Cancelamento pelo cidadão, permitido só enquanto a solicitação está RECEBIDO. */
+export async function cancelarOcorrencia(id: number): Promise<Ocorrencia> {
+  return await apiRequest(`/ocorrencias/${id}/cancelar`, { method: 'POST' });
+}
+
+export type ArquivamentoPayload = {
+  motivo: Exclude<MotivoArquivamento, 'CANCELADA_PELO_CIDADAO'>;
+  observacao?: string;
+};
+
+/** Arquivamento pelo admin do município. Nada é apagado do banco. */
+export async function arquivarOcorrencia(
+  id: number,
+  payload: ArquivamentoPayload,
+): Promise<Ocorrencia> {
+  return await apiRequest(`/ocorrencias/${id}/arquivar`, {
+    method: 'POST',
+    body: { motivo: payload.motivo, observacao: payload.observacao?.trim() || undefined },
+  });
+}
+
+export async function desarquivarOcorrencia(id: number): Promise<Ocorrencia> {
+  return await apiRequest(`/ocorrencias/${id}/desarquivar`, { method: 'POST' });
 }
 
 export async function atualizarStatusOcorrencia(
