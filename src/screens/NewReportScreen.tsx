@@ -43,6 +43,7 @@ import {
   type UrgenciaOcorrencia,
   type Ocorrencia,
 } from '../services/ocorrenciaService';
+import { registrarDispositivo } from '../services/notificacoes';
 import {
   buscarServico,
   listarSecretarias,
@@ -410,6 +411,8 @@ export default function NewReportScreen({ navigation, route }: Props) {
         navigation?.replace?.('ReportDetail', { item: atualizada || ocorrenciaEditando });
       } else {
         const criada = await criarOcorrencia(payload);
+        // A permissão de notificação só é pedida depois do primeiro pedido.
+        void registrarDispositivo();
         navigation?.replace?.('ReportSuccess', { ocorrencia: criada });
       }
     } catch (erro: any) {

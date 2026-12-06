@@ -6,6 +6,7 @@ import {
   obterToken,
   salvarToken,
 } from './api';
+import { removerDispositivo } from './notificacoes';
 
 export type UsuarioLogado = {
   id: number;
@@ -23,6 +24,8 @@ export type UsuarioLogado = {
   cadastroCompleto?: boolean;
   cpfMascarado?: string | null;
   cidade?: string | null;
+  emailVerificado?: boolean;
+  receberEmailAvisos?: boolean;
   dataCriacao?: string;
   token?: string;
 };
@@ -79,6 +82,8 @@ function normalizarRespostaAuth(data: any, tokenRecebido?: string): UsuarioLogad
     cadastroCompleto: !!base?.cadastroCompleto,
     cpfMascarado: base?.cpfMascarado ?? null,
     cidade: base?.cidade ?? null,
+    emailVerificado: !!base?.emailVerificado,
+    receberEmailAvisos: base?.receberEmailAvisos ?? true,
     dataCriacao: base?.dataCriacao,
     token,
   };
@@ -189,6 +194,7 @@ export async function atualizarUsuarioLogado(dados: {
   /** AAAA-MM-DD. */
   dataNascimento?: string | null;
   cidade?: string;
+  receberEmailAvisos?: boolean;
 }): Promise<UsuarioLogado> {
   const data = await apiRequest<any>('/auth/me', {
     method: 'PUT',
@@ -224,7 +230,41 @@ export async function excluirMinhaConta(senha: string): Promise<void> {
   await logout();
 }
 
+/** Pedido de recuperação. A resposta é sempre neutra, exista ou não a conta. */
+export async function solicitarRecuperacaoSenha(email: string): Promise<string> {
+  const data = await apiRequest<{ mensagem: string }>('/auth/senha/esqueci', {
+    method: 'POST',
+    auth: false,
+    body: { email: email.trim().toLowerCase() },
+  });
+
+  return data?.mensagem || 'Se houver conta com esse e-mail, enviamos um link.';
+}
+
+/** Redefinição aberta pelo link do e-mail. */
+export async function redefinirSenhaComToken(token: string, novaSenha: string): Promise<string> {
+  const data = await apiRequest<{ mensagem: string }>('/auth/senha/redefinir', {
+    method: 'POST',
+    auth: false,
+    body: { token, novaSenha },
+  });
+
+  return data?.mensagem || 'Senha alterada. Entre com a nova senha.';
+}
+
+/** Confirmação do e-mail aberta pelo link enviado no cadastro. */
+export async function verificarEmailComToken(token: string): Promise<string> {
+  const data = await apiRequest<{ mensagem: string }>('/auth/email/verificar', {
+    method: 'POST',
+    auth: false,
+    body: { token },
+  });
+
+  return data?.mensagem || 'E-mail confirmado.';
+}
+
 export async function logout(): Promise<void> {
+  await removerDispositivo();
   await limparToken();
   await limparPerfilLocal();
 }

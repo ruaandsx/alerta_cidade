@@ -3,6 +3,7 @@
     "name": "Observa Cidade",
     "slug": "observa-cidade",
     "version": "1.0.0",
+    "scheme": "observacidade",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -23,7 +24,8 @@
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -41,6 +43,7 @@
       ],
       "expo-location",
       "expo-secure-store",
+      "expo-notifications",
       "expo-status-bar",
       [
         "expo-splash-screen",

@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as Linking from 'expo-linking';
+import * as Notifications from 'expo-notifications';
 
 import { estaLogado, getUsuarioLogado } from './src/services/auth';
+import { ocorrenciaDoPush } from './src/services/notificacoes';
 
 // ── Telas de autenticação ──────────────────────────────────────────────────────
 import WelcomeScreen              from './src/screens/WelcomeScreen';
@@ -12,6 +18,8 @@ import LoginScreen                from './src/screens/LoginScreen';
 import RegisterScreen             from './src/screens/RegisterScreen';
 import CompleteRegisterScreen     from './src/screens/CompleteRegisterScreen';
 import ForgotPasswordPhoneScreen from './src/screens/ForgotPasswordScreen';
+import NovaSenhaScreen from './src/screens/NovaSenhaScreen';
+import VerificarEmailScreen from './src/screens/VerificarEmailScreen';
 import RegisterSuccessScreen      from './src/screens/RegisterSuccessScreen';
 import LoginSuccessScreen         from './src/screens/LoginSuccessScreen';
 
@@ -37,6 +45,17 @@ import AdminReportDetailScreen    from './src/screens/AdminReportDetailScreen';
 import { AddUserStep1, AddUserStep2, AddUserStep3 } from './src/screens/AddUserScreen';
 
 const Stack = createNativeStackNavigator();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+const linking = {
+  prefixes: [Linking.createURL('/'), 'observacidade://'],
+  config: {
+    screens: {
+      NovaSenha: 'nova-senha',
+      VerificarEmail: 'verificar-email',
+    },
+  },
+};
 
 export type RootStackParamList = {
   Welcome: undefined;
@@ -44,6 +63,8 @@ export type RootStackParamList = {
   Cadastro: undefined;
   CompleteRegister: undefined;
   EsqueciSenha: undefined;
+  NovaSenha: { token?: string } | undefined;
+  VerificarEmail: { token?: string } | undefined;
   CadastroSucess: { email?: string } | undefined;
   LoginSucess: undefined;
   Home: undefined;
@@ -68,6 +89,7 @@ export type RootStackParamList = {
 
 export default function App() {
   const [rotaInicial, setRotaInicial] = useState<string | null>(null);
+  const [ocorrenciaPendente, setOcorrenciaPendente] = useState<number | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -88,6 +110,29 @@ export default function App() {
     })();
   }, []);
 
+  // Toque na notificação: abre a solicitação. No início frio, a resposta fica
+  // pendente até a navegação montar.
+  useEffect(() => {
+    function receber(resposta: Notifications.NotificationResponse | null) {
+      const id = ocorrenciaDoPush(resposta);
+      if (id) setOcorrenciaPendente(id);
+    }
+
+    Notifications.getLastNotificationResponseAsync().then(receber).catch(() => {});
+    const inscricao = Notifications.addNotificationResponseReceivedListener(receber);
+
+    return () => inscricao.remove();
+  }, []);
+
+  useEffect(() => {
+    if (ocorrenciaPendente == null) return;
+    if (!rotaInicial || rotaInicial === 'Welcome' || rotaInicial === 'Login') return;
+    if (!navigationRef.isReady()) return;
+
+    navigationRef.navigate('ReportDetail', { item: { id: ocorrenciaPendente } });
+    setOcorrenciaPendente(null);
+  }, [rotaInicial, ocorrenciaPendente]);
+
   if (!rotaInicial) {
     return (
       <View style={styles.boot}>
@@ -99,7 +144,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef} linking={linking}>
         <Stack.Navigator
           initialRouteName={rotaInicial}
           screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
@@ -111,6 +156,8 @@ export default function App() {
           <Stack.Screen name="Cadastro"       component={RegisterScreen} />
           <Stack.Screen name="CompleteRegister" component={CompleteRegisterScreen} />
           <Stack.Screen name="EsqueciSenha"   component={ForgotPasswordPhoneScreen} />
+          <Stack.Screen name="NovaSenha"      component={NovaSenhaScreen} />
+          <Stack.Screen name="VerificarEmail" component={VerificarEmailScreen} />
           <Stack.Screen name="CadastroSucess" component={RegisterSuccessScreen} />
           <Stack.Screen name="LoginSucess"    component={LoginSuccessScreen} />
 
