@@ -158,6 +158,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: -espaco['5'],
-    elevation: 3,
   },
 });

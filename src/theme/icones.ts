@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import type {
   CategoriaOcorrencia,
+  Ocorrencia,
   StatusOcorrencia,
   UrgenciaOcorrencia,
 } from '../services/ocorrenciaService';
@@ -93,8 +94,14 @@ export const ICONE = {
 } as const satisfies Record<string, NomeIcone>;
 
 /** Fallback seguro para categoria/status/urgência desconhecidos. */
-export function iconeCategoria(categoria?: string): NomeIcone {
+export function iconeCategoria(categoria?: string | null): NomeIcone {
   return ICONE_CATEGORIA[categoria as CategoriaOcorrencia] || 'alert-circle-outline';
+}
+
+/** Ocorrência aberta por serviço usa o ícone de documento; a antiga usa a categoria. */
+export function iconeOcorrencia(item?: Ocorrencia | null): NomeIcone {
+  if (item?.servico) return 'document-text-outline';
+  return iconeCategoria(item?.categoria);
 }
 
 export function iconeStatus(status?: string): NomeIcone {

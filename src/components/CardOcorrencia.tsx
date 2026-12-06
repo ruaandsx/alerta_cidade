@@ -19,14 +19,14 @@ import {
   raio,
   tipografia,
 } from '../theme/tokens';
-import { ICONE, iconeCategoria } from '../theme/icones';
+import { ICONE, iconeOcorrencia } from '../theme/icones';
 import type { FonteImagem } from '../services/api';
 import {
   enderecoOcorrencia,
-  tituloCategoria,
+  tituloOcorrencia,
   type Ocorrencia,
 } from '../services/ocorrenciaService';
-import { SeloStatus, SeloUrgencia } from './Selos';
+import { SeloAtraso, SeloStatus, SeloUrgencia } from './Selos';
 
 type Props = {
   item: Ocorrencia;
@@ -80,7 +80,7 @@ export default function CardOcorrencia({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${tituloCategoria(item.categoria)}, ${enderecoOcorrencia(item)}`}
+        accessibilityLabel={`${tituloOcorrencia(item)}, ${enderecoOcorrencia(item)}`}
         style={({ pressed }) => [styles.card, styles.compacto, pressed && { opacity: 0.85 }, estilo]}
       >
         <View style={[styles.compactoThumb, !imagem && styles.thumbFallback]}>
@@ -88,7 +88,7 @@ export default function CardOcorrencia({
             <Image source={imagem} style={styles.imagem} onError={aoFalharImagem} />
           ) : (
             <Ionicons
-              name={iconeCategoria(item.categoria)}
+              name={iconeOcorrencia(item)}
               size={layout.icone['3']}
               color={cores.marca.azul}
             />
@@ -101,7 +101,7 @@ export default function CardOcorrencia({
             numberOfLines={1}
             style={styles.tituloCompacto}
           >
-            {tituloCategoria(item.categoria)}
+            {tituloOcorrencia(item)}
           </Text>
           <Text
             maxFontSizeMultiplier={FONTE_MAXIMA}
@@ -117,6 +117,7 @@ export default function CardOcorrencia({
 
         <View style={styles.compactoDireita}>
           <SeloStatus status={item.status} />
+          <SeloAtraso atrasada={item.atrasada} />
           <Ionicons
             name={ICONE.avancar}
             size={layout.icone['2']}
@@ -133,7 +134,7 @@ export default function CardOcorrencia({
         <Pressable
           onPress={onPress}
           accessibilityRole="imagebutton"
-          accessibilityLabel={`Abrir ocorrência ${tituloCategoria(item.categoria)}`}
+          accessibilityLabel={`Abrir ocorrência ${tituloOcorrencia(item)}`}
           style={({ pressed }) => [
             styles.thumb,
             !imagem && styles.thumbFallback,
@@ -144,7 +145,7 @@ export default function CardOcorrencia({
             <Image source={imagem} style={styles.imagem} onError={aoFalharImagem} />
           ) : (
             <Ionicons
-              name={iconeCategoria(item.categoria)}
+              name={iconeOcorrencia(item)}
               size={layout.icone['4']}
               color={cores.marca.azul}
             />
@@ -154,7 +155,7 @@ export default function CardOcorrencia({
         <Pressable
           onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel={`${tituloCategoria(item.categoria)}, ${enderecoOcorrencia(item)}`}
+          accessibilityLabel={`${tituloOcorrencia(item)}, ${enderecoOcorrencia(item)}`}
           style={({ pressed }) => [styles.info, pressed && { opacity: 0.85 }]}
         >
           <View style={styles.tituloLinha}>
@@ -163,7 +164,7 @@ export default function CardOcorrencia({
               numberOfLines={2}
               style={styles.titulo}
             >
-              {tituloCategoria(item.categoria)}
+              {tituloOcorrencia(item)}
             </Text>
             <SeloStatus status={item.status} />
           </View>
@@ -192,7 +193,10 @@ export default function CardOcorrencia({
           </Text>
 
           <View style={styles.rodape}>
-            <SeloUrgencia urgencia={item.urgencia} />
+            <View style={styles.rodapeEsquerda}>
+              <SeloUrgencia urgencia={item.urgencia} />
+              <SeloAtraso atrasada={item.atrasada} />
+            </View>
             <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.data}>
               {dataCurta(item.dataCriacao)}
             </Text>
@@ -276,6 +280,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: espaco['2'],
     marginTop: espaco['1'],
+  },
+  rodapeEsquerda: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: espaco['2'],
+    flexShrink: 1,
   },
   data: { ...tipografia.legendaNormal, color: cores.texto.secundario },
   menu: {

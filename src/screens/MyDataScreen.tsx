@@ -29,8 +29,19 @@ import {
 import { ICONE } from '../theme/icones';
 import { useUsuarioLogado } from '../hooks/useUsuarioLogado';
 import { alterarSenha, atualizarUsuarioLogado } from '../services/authService';
+import { dataParaIso, mascaraData, mascaraCelular } from '../utils/formularios';
 
 type Props = { navigation?: any };
+
+/** AAAA-MM-DD → DD/MM/AAAA para exibição. */
+function isoParaData(valor?: string | null): string {
+  if (!valor) return '';
+
+  const partes = valor.slice(0, 10).split('-');
+  if (partes.length !== 3) return '';
+
+  return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
 
 export default function MyDataScreen({ navigation }: Props) {
   const { usuario, carregando, recarregarUsuario } = useUsuarioLogado();
@@ -39,10 +50,13 @@ export default function MyDataScreen({ navigation }: Props) {
 
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [nascimento, setNascimento] = useState('');
+  const [dataNascimento, setDataNascimento] = useState('');
   const [cidade, setCidade] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erroNome, setErroNome] = useState('');
+  const [erroData, setErroData] = useState('');
+
+  const cadastroIncompleto = usuario?.cadastroCompleto === false;
 
   const [abrirSenha, setAbrirSenha] = useState(false);
   const [senhaAtual, setSenhaAtual] = useState('');
@@ -55,8 +69,8 @@ export default function MyDataScreen({ navigation }: Props) {
     if (!usuario) return;
 
     setNome(usuario.nome || '');
-    setTelefone(usuario.telefone || '');
-    setNascimento(usuario.nascimento || '');
+    setTelefone(mascaraCelular(usuario.telefone || ''));
+    setDataNascimento(isoParaData(usuario.dataNascimento));
     setCidade(usuario.cidade || '');
   }, [usuario]);
 
@@ -72,13 +86,22 @@ export default function MyDataScreen({ navigation }: Props) {
 
     setErroNome('');
 
+    const dataIso = dataNascimento.trim() ? dataParaIso(dataNascimento.trim()) : null;
+
+    if (dataNascimento.trim() && !dataIso) {
+      setErroData('Informe a data no formato DD/MM/AAAA.');
+      return;
+    }
+
+    setErroData('');
+
     try {
       setSalvando(true);
 
       await atualizarUsuarioLogado({
         nome: nome.trim(),
         telefone: telefone.trim() || undefined,
-        nascimento: nascimento.trim() || undefined,
+        dataNascimento: dataIso,
         cidade: cidade.trim() || undefined,
       });
 
@@ -199,6 +222,24 @@ export default function MyDataScreen({ navigation }: Props) {
             </View>
           ) : null}
 
+          {!senhaProvisoria && cadastroIncompleto ? (
+            <View style={styles.avisoPendente}>
+              <Ionicons name="id-card-outline" size={layout.icone['2']} color={cores.estado.avisoTexto} />
+              <View style={styles.avisoPendenteConteudo}>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avisoPendenteTexto}>
+                  Para registrar ocorrências, complete seu cadastro com CPF, data de nascimento e
+                  gênero.
+                </Text>
+                <Botao
+                  titulo="Completar cadastro"
+                  variante="secundario"
+                  icone={ICONE.avancar}
+                  onPress={() => navigation?.navigate?.('CompleteRegister')}
+                />
+              </View>
+            </View>
+          ) : null}
+
           {!senhaProvisoria ? (
             <>
               <View style={styles.formulario}>
@@ -229,20 +270,38 @@ export default function MyDataScreen({ navigation }: Props) {
                 <Campo
                   rotulo="Telefone"
                   valor={telefone}
-                  aoMudar={setTelefone}
+                  aoMudar={(texto) => setTelefone(mascaraCelular(texto))}
                   placeholder="(81) 99999-9999"
                   icone={ICONE.telefone}
                   teclado="phone-pad"
+                  maxLength={15}
                   acessibilidadeLabel="Campo de telefone"
                 />
 
+                {usuario?.cpfMascarado ? (
+                  <Campo
+                    rotulo="CPF"
+                    valor={usuario.cpfMascarado}
+                    aoMudar={() => {}}
+                    editavel={false}
+                    icone={ICONE.dados}
+                    ajuda="O CPF não pode ser alterado por aqui."
+                    acessibilidadeLabel="CPF da conta"
+                  />
+                ) : null}
+
                 <Campo
                   rotulo="Data de nascimento"
-                  valor={nascimento}
-                  aoMudar={setNascimento}
-                  placeholder="dd/mm/aaaa"
+                  valor={dataNascimento}
+                  aoMudar={(texto) => {
+                    setDataNascimento(mascaraData(texto));
+                    if (erroData) setErroData('');
+                  }}
+                  placeholder="DD/MM/AAAA"
                   icone="calendar-outline"
-                  teclado="numbers-and-punctuation"
+                  teclado="numeric"
+                  maxLength={10}
+                  erro={erroData || undefined}
                   acessibilidadeLabel="Data de nascimento"
                 />
 
@@ -374,7 +433,7 @@ export default function MyDataScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   flex: { flex: 1 },
   scroll: {
     paddingHorizontal: espaco['4'],
@@ -418,8 +477,8 @@ const styles = StyleSheet.create({
   avisoPendenteTexto: {
     ...tipografia.corpoPequeno,
     color: cores.estado.avisoTexto,
-    flex: 1,
   },
+  avisoPendenteConteudo: { flex: 1, gap: espaco['2'] },
 
   senhaCard: {
     backgroundColor: cores.superficie.base,

@@ -253,7 +253,7 @@ export default function AssistenteScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   flex: { flex: 1 },
   chat: {
     padding: espaco['4'],

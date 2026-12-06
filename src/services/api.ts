@@ -46,12 +46,20 @@ export type FonteImagem = { uri: string; headers?: Record<string, string> };
 export class ApiError extends Error {
   status?: number;
   campos?: Record<string, string> | null;
+  /** Código de negócio devolvido pelo backend, como CADASTRO_INCOMPLETO. */
+  codigo?: string | null;
 
-  constructor(mensagem: string, status?: number, campos?: Record<string, string> | null) {
+  constructor(
+    mensagem: string,
+    status?: number,
+    campos?: Record<string, string> | null,
+    codigo?: string | null,
+  ) {
     super(mensagem);
     this.name = 'ApiError';
     this.status = status;
     this.campos = campos ?? null;
+    this.codigo = codigo ?? null;
   }
 }
 
@@ -398,7 +406,12 @@ export async function apiRequest<T = any>(
       (typeof dados === 'string' && dados) ||
       `Erro ${response.status} ao acessar o servidor.`;
 
-    throw new ApiError(String(mensagem), response.status, dados?.campos ?? null);
+    throw new ApiError(
+      String(mensagem),
+      response.status,
+      dados?.campos ?? null,
+      dados?.codigo ?? null,
+    );
   }
 
   return dados as T;

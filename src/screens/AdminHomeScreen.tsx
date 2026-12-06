@@ -112,6 +112,8 @@ export default function AdminHomeScreen({ navigation }: Props) {
   const resolvidas =
     estatisticas?.porStatus?.RESOLVIDO ?? ocorrencias.filter((o) => o.status === 'RESOLVIDO').length;
   const total = estatisticas?.total ?? ocorrencias.length;
+  const atrasadas =
+    estatisticas?.atrasadas ?? ocorrencias.filter((o) => o.atrasada).length;
 
   const cartoes: Cartao[] = [
     {
@@ -141,6 +143,13 @@ export default function AdminHomeScreen({ navigation }: Props) {
       icone: ICONE.pendente,
       fundo: cores.estado.avisoFundo,
       cor: cores.estado.avisoTexto,
+    },
+    {
+      valor: atrasadas,
+      rotulo: 'Atrasadas',
+      icone: 'time-outline',
+      fundo: cores.atraso.fundo,
+      cor: cores.atraso.texto,
     },
     {
       valor: totalUsuarios,
@@ -260,7 +269,7 @@ export default function AdminHomeScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   scroll: {
     paddingHorizontal: espaco['4'],
     paddingTop: espaco['4'],

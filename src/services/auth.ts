@@ -16,11 +16,40 @@ export type UsuarioLogado = {
   precisaTrocarSenha?: boolean;
   // Dados completos vêm de /auth/me em memória; não ficam salvos no aparelho.
   telefone?: string | null;
-  nascimento?: string | null;
+  dataNascimento?: string | null;
+  genero?: string | null;
+  bairro?: { id: number; nome: string } | null;
+  naoMorador?: boolean;
+  cadastroCompleto?: boolean;
+  cpfMascarado?: string | null;
   cidade?: string | null;
   dataCriacao?: string;
   token?: string;
 };
+
+export type CadastroDados = {
+  nome: string;
+  email: string;
+  /** Somente dígitos; o backend valida, cifra e indexa por hash. */
+  cpf: string;
+  /** Somente dígitos. */
+  celular: string;
+  /** AAAA-MM-DD. */
+  dataNascimento: string;
+  genero: string;
+  bairroId?: number | null;
+  naoMorador: boolean;
+  senha: string;
+  confirmacaoSenha: string;
+  aceitouTermos: boolean;
+  aceitouPrivacidade: boolean;
+  cidade?: string;
+};
+
+export type CompletarCadastroDados = Omit<
+  CadastroDados,
+  'nome' | 'email' | 'senha' | 'confirmacaoSenha' | 'cidade'
+>;
 
 export type RespostaLogin = {
   token: string;
@@ -43,7 +72,12 @@ function normalizarRespostaAuth(data: any, tokenRecebido?: string): UsuarioLogad
     role: base?.role || 'USER',
     precisaTrocarSenha: !!base?.precisaTrocarSenha,
     telefone: base?.telefone ?? null,
-    nascimento: base?.nascimento ?? null,
+    dataNascimento: base?.dataNascimento ?? null,
+    genero: base?.genero ?? null,
+    bairro: base?.bairro ?? null,
+    naoMorador: !!base?.naoMorador,
+    cadastroCompleto: !!base?.cadastroCompleto,
+    cpfMascarado: base?.cpfMascarado ?? null,
     cidade: base?.cidade ?? null,
     dataCriacao: base?.dataCriacao,
     token,
@@ -79,20 +113,30 @@ async function salvarSessao(data: any, tokenRecebido?: string): Promise<UsuarioL
   return usuario;
 }
 
-export async function cadastrar(
-  nome: string,
-  email: string,
-  senha: string,
-  telefone?: string,
-  cidade?: string,
-): Promise<UsuarioLogado> {
+export async function cadastrar(dados: CadastroDados): Promise<UsuarioLogado> {
   const data = await apiRequest<RespostaLogin>('/auth/cadastro', {
     method: 'POST',
     auth: false,
-    body: { nome, email, senha, telefone, cidade },
+    body: dados,
   });
 
   return await salvarSessao(data);
+}
+
+/** Completa o CPF de uma conta criada antes da exigência do documento. */
+export async function completarCadastro(
+  dados: CompletarCadastroDados,
+): Promise<UsuarioLogado> {
+  const data = await apiRequest<any>('/auth/me/completar', {
+    method: 'PUT',
+    body: dados,
+  });
+
+  const token = (await obterToken()) || undefined;
+  const usuario = normalizarRespostaAuth(data, token);
+
+  await salvarPerfil(usuario);
+  return usuario;
 }
 
 export async function login(email: string, senha: string): Promise<UsuarioLogado> {
@@ -142,7 +186,8 @@ export async function carregarUsuarioDoBackend(): Promise<UsuarioLogado> {
 export async function atualizarUsuarioLogado(dados: {
   nome: string;
   telefone?: string;
-  nascimento?: string;
+  /** AAAA-MM-DD. */
+  dataNascimento?: string | null;
   cidade?: string;
 }): Promise<UsuarioLogado> {
   const data = await apiRequest<any>('/auth/me', {

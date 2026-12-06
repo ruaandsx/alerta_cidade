@@ -65,6 +65,46 @@ export function SeloUrgencia({ urgencia, prefixo = true }: { urgencia?: string; 
   );
 }
 
+/** Ocorrência fora do prazo do serviço. */
+export function SeloAtraso({ atrasada }: { atrasada?: boolean }) {
+  if (!atrasada) return null;
+
+  return (
+    <View
+      style={[styles.selo, { backgroundColor: cores.atraso.fundo }]}
+      accessibilityLabel="Ocorrência atrasada"
+    >
+      <Ionicons name="time-outline" size={layout.icone['1']} color={cores.atraso.texto} />
+      <Text
+        maxFontSizeMultiplier={FONTE_MAXIMA}
+        numberOfLines={1}
+        style={[styles.seloTexto, { color: cores.atraso.texto }]}
+      >
+        Atrasada
+      </Text>
+    </View>
+  );
+}
+
+/** Assunto sensível, visível só para quem tem permissão. */
+export function SeloSensivel() {
+  return (
+    <View
+      style={[styles.selo, { backgroundColor: cores.sensivel.fundo }]}
+      accessibilityLabel="Assunto sensível"
+    >
+      <Ionicons name="lock-closed-outline" size={layout.icone['1']} color={cores.sensivel.texto} />
+      <Text
+        maxFontSizeMultiplier={FONTE_MAXIMA}
+        numberOfLines={1}
+        style={[styles.seloTexto, { color: cores.sensivel.texto }]}
+      >
+        Sensível
+      </Text>
+    </View>
+  );
+}
+
 /** Papel do usuário na lista do admin. */
 export function SeloPapel({ papel }: { papel?: string }) {
   const admin = papel === 'ADMIN';

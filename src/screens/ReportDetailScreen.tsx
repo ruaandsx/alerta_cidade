@@ -18,7 +18,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import BlocoLocalizacao from '../components/BlocoLocalizacao';
 import Botao from '../components/Botao';
 import Header from '../components/Header';
-import { SeloStatus, SeloUrgencia } from '../components/Selos';
+import { SeloAtraso, SeloStatus, SeloUrgencia } from '../components/Selos';
 import {
   FONTE_MAXIMA,
   cores,
@@ -28,14 +28,15 @@ import {
   raio,
   tipografia,
 } from '../theme/tokens';
-import { ICONE, iconeCategoria } from '../theme/icones';
+import { ICONE, iconeOcorrencia } from '../theme/icones';
 import {
   deletarOcorrencia,
   buscarOcorrencia,
   listarComentarios,
   criarComentario,
   Ocorrencia,
-  tituloCategoria,
+  tituloOcorrencia,
+  dataPrazo,
   rotuloStatus,
   corStatus,
 } from '../services/ocorrenciaService';
@@ -154,7 +155,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
           {imagem ? (
             <Image source={imagem} style={styles.imagem} onError={() => setImagem(null)} />
           ) : (
-            <Ionicons name={iconeCategoria(item.categoria)} size={48} color={cores.marca.azul} />
+            <Ionicons name={iconeOcorrencia(item)} size={48} color={cores.marca.azul} />
           )}
 
           {carregando && (
@@ -166,13 +167,20 @@ export default function ReportDetailScreen({ route, navigation }: any) {
 
         <View style={styles.card}>
           <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.cardTitulo}>
-            {tituloCategoria(item.categoria)}
+            {tituloOcorrencia(item)}
           </Text>
 
           <View style={styles.selosLinha}>
             <SeloStatus status={item.status} />
             <SeloUrgencia urgencia={item.urgencia} />
+            <SeloAtraso atrasada={item.atrasada} />
           </View>
+
+          {item.secretaria?.nome ? (
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secretaria}>
+              {item.secretaria.nome}
+            </Text>
+          ) : null}
 
           <View style={styles.campoBloco}>
             <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
@@ -182,6 +190,35 @@ export default function ReportDetailScreen({ route, navigation }: any) {
               {item.descricao || 'Sem descrição'}
             </Text>
           </View>
+
+          {item.prazo ? (
+            <View style={styles.campoBloco}>
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
+                Prazo de resposta
+              </Text>
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.texto}>
+                {dataPrazo(item.prazo)}
+              </Text>
+            </View>
+          ) : null}
+
+          {!!item.respostas?.length && (
+            <View style={styles.respostas}>
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
+                Informações do formulário
+              </Text>
+              {item.respostas.map((resposta) => (
+                <View key={resposta.chave} style={styles.respostaItem}>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.respostaRotulo}>
+                    {resposta.rotulo}
+                  </Text>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.texto}>
+                    {resposta.valor}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           <View style={styles.linhaDupla}>
             <View style={styles.campoBloco}>
@@ -334,7 +371,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   acaoExcluir: {
     width: 48,
     height: 48,
@@ -378,6 +415,10 @@ const styles = StyleSheet.create({
     ...elevacao[1],
   },
   cardTitulo: { ...tipografia.tituloSecao, color: cores.texto.principal },
+  secretaria: { ...tipografia.corpoPequeno, color: cores.texto.secundario },
+  respostas: { gap: espaco['3'] },
+  respostaItem: { gap: 2 },
+  respostaRotulo: { ...tipografia.rotulo, color: cores.texto.secundario },
   selosLinha: {
     flexDirection: 'row',
     alignItems: 'center',

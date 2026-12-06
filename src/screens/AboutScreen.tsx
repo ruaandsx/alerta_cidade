@@ -128,7 +128,7 @@ export default function AboutScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   scroll: {
     paddingHorizontal: espaco['4'],
     paddingTop: espaco['4'],

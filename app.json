@@ -27,7 +27,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#7ec8e3"
+        "backgroundColor": "#f5f7fb"
       }
     },
     "plugins": [
@@ -47,7 +47,7 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#7ec8e3",
+          "backgroundColor": "#f5f7fb",
           "imageWidth": 200
         }
       ],
