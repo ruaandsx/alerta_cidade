@@ -215,6 +215,15 @@ export async function alterarSenha(senhaAtual: string, novaSenha: string): Promi
   }
 }
 
+/**
+ * Exclusão da própria conta (LGPD). O backend anonimiza a linha e desativa o
+ * acesso; o histórico das solicitações permanece sem dados pessoais.
+ */
+export async function excluirMinhaConta(senha: string): Promise<void> {
+  await apiRequest('/auth/me', { method: 'DELETE', body: { senha } });
+  await logout();
+}
+
 export async function logout(): Promise<void> {
   await limparToken();
   await limparPerfilLocal();

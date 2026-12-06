@@ -28,7 +28,7 @@ import {
 } from '../theme/tokens';
 import { ICONE } from '../theme/icones';
 import { useUsuarioLogado } from '../hooks/useUsuarioLogado';
-import { alterarSenha, atualizarUsuarioLogado } from '../services/authService';
+import { alterarSenha, atualizarUsuarioLogado, excluirMinhaConta } from '../services/authService';
 import { dataParaIso, mascaraData, mascaraCelular } from '../utils/formularios';
 
 type Props = { navigation?: any };
@@ -64,6 +64,11 @@ export default function MyDataScreen({ navigation }: Props) {
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [salvandoSenha, setSalvandoSenha] = useState(false);
   const [erroSenha, setErroSenha] = useState<{ atual?: string; nova?: string; confirmar?: string }>({});
+
+  const [abrirExclusao, setAbrirExclusao] = useState(false);
+  const [senhaExclusao, setSenhaExclusao] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState('');
 
   useEffect(() => {
     if (!usuario) return;
@@ -161,6 +166,49 @@ export default function MyDataScreen({ navigation }: Props) {
     } finally {
       setSalvandoSenha(false);
     }
+  }
+
+  async function excluirConta() {
+    if (!senhaExclusao) {
+      setErroExclusao('Informe sua senha para confirmar.');
+      return;
+    }
+
+    setErroExclusao('');
+
+    Alert.alert(
+      'Excluir minha conta',
+      'Seus dados pessoais serão removidos e a conta desativada. As solicitações já registradas permanecem no histórico da prefeitura, sem seus dados. Esta ação não pode ser desfeita.',
+      [
+        { text: 'Voltar', style: 'cancel' },
+        {
+          text: 'Excluir conta',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setExcluindo(true);
+              await excluirMinhaConta(senhaExclusao);
+              Alert.alert(
+                'Conta excluída',
+                'Seus dados foram removidos. Você pode criar uma nova conta quando quiser.',
+                [
+                  {
+                    text: 'OK',
+                    onPress: () =>
+                      navigation?.reset?.({ index: 0, routes: [{ name: 'Login' }] }),
+                  },
+                ],
+                { cancelable: false },
+              );
+            } catch (e: any) {
+              Alert.alert('Erro', e?.message || 'Não foi possível excluir a conta.');
+            } finally {
+              setExcluindo(false);
+            }
+          },
+        },
+      ],
+    );
   }
 
   return (
@@ -417,6 +465,69 @@ export default function MyDataScreen({ navigation }: Props) {
             ) : null}
           </View>
 
+          <View style={styles.exclusaoCard}>
+            <Pressable
+              onPress={() => setAbrirExclusao((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel="Excluir minha conta"
+              accessibilityState={{ expanded: abrirExclusao }}
+              style={({ pressed }) => [styles.senhaTopo, pressed && { opacity: 0.75 }]}
+            >
+              <View style={styles.exclusaoIcone}>
+                <Ionicons
+                  name="person-remove-outline"
+                  size={layout.icone['2']}
+                  color={cores.estado.erroTexto}
+                />
+              </View>
+
+              <View style={styles.senhaTexto}>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.exclusaoTitulo}>
+                  Excluir minha conta
+                </Text>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.senhaDesc}>
+                  Remove seus dados pessoais e desativa o acesso
+                </Text>
+              </View>
+
+              <Ionicons
+                name={abrirExclusao ? 'chevron-up' : 'chevron-down'}
+                size={layout.icone['2']}
+                color={cores.texto.secundario}
+              />
+            </Pressable>
+
+            {abrirExclusao ? (
+              <View style={styles.senhaForm}>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.exclusaoAviso}>
+                  As solicitações que você já registrou continuam no histórico da prefeitura, mas
+                  sem nome, e-mail, telefone ou CPF. Não é possível desfazer.
+                </Text>
+
+                <Campo
+                  rotulo="Senha atual"
+                  valor={senhaExclusao}
+                  aoMudar={(texto) => {
+                    setSenhaExclusao(texto);
+                    if (erroExclusao) setErroExclusao('');
+                  }}
+                  placeholder="Confirme com sua senha"
+                  seguro
+                  capitalizacao="none"
+                  erro={erroExclusao || undefined}
+                  acessibilidadeLabel="Senha para excluir a conta"
+                />
+
+                <Botao
+                  titulo={excluindo ? 'Excluindo...' : 'Excluir minha conta'}
+                  variante="destrutivo"
+                  onPress={excluirConta}
+                  carregando={excluindo}
+                />
+              </View>
+            ) : null}
+          </View>
+
           <View style={styles.aviso}>
             <Ionicons name={ICONE.escudo} size={layout.icone['2']} color={cores.texto.secundario} />
             <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avisoTexto}>
@@ -514,6 +625,24 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: cores.borda.suave,
   },
+
+  exclusaoCard: {
+    backgroundColor: cores.superficie.base,
+    borderRadius: raio['3'],
+    borderWidth: 1,
+    borderColor: cores.estado.erroFundo,
+    overflow: 'hidden',
+  },
+  exclusaoIcone: {
+    width: 40,
+    height: 40,
+    borderRadius: raio['2'],
+    backgroundColor: cores.estado.erroFundo,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exclusaoTitulo: { ...tipografia.corpoForte, color: cores.estado.erroTexto },
+  exclusaoAviso: { ...tipografia.corpoPequeno, color: cores.texto.secundario },
 
   aviso: {
     flexDirection: 'row',

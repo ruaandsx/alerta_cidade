@@ -29,7 +29,7 @@ import {
 import { ICONE } from '../theme/icones';
 import {
   listarUsuarios,
-  deletarUsuario,
+  desativarUsuario,
   tornarAdmin,
   UsuarioAdmin,
 } from '../services/adminService';
@@ -64,25 +64,26 @@ export default function AdminUsersScreen({ navigation }: Props) {
     }
   }
 
-  function confirmarExcluir(usuario: UsuarioAdmin) {
-    Alert.alert('Excluir usuário', `Deseja excluir ${usuario.nome}?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deletarUsuario(usuario.id);
-            carregar();
-          } catch {
-            Alert.alert(
-              'Erro',
-              'Não foi possível excluir o usuário. Ele pode possuir ocorrências vinculadas.',
-            );
-          }
+  function confirmarDesativar(usuario: UsuarioAdmin) {
+    Alert.alert(
+      'Desativar usuário',
+      `Deseja desativar ${usuario.nome}? A conta perde o acesso, mas o histórico das solicitações é mantido.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Desativar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await desativarUsuario(usuario.id);
+              carregar();
+            } catch (error: any) {
+              Alert.alert('Erro', error?.message || 'Não foi possível desativar o usuário.');
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   }
 
   async function promover(usuario: UsuarioAdmin) {
@@ -228,7 +229,15 @@ export default function AdminUsersScreen({ navigation }: Props) {
                     <View style={styles.acoesLinha}>
                       <SeloPapel papel={usuario.role} />
 
-                      {!admin ? (
+                      {usuario.ativo === false ? (
+                        <View style={styles.inativo}>
+                          <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.inativoTexto}>
+                            Desativado
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {!admin && usuario.ativo !== false ? (
                         <Pressable
                           onPress={() => promover(usuario)}
                           accessibilityRole="button"
@@ -252,19 +261,21 @@ export default function AdminUsersScreen({ navigation }: Props) {
                     </View>
                   </View>
 
-                  <Pressable
-                    onPress={() => confirmarExcluir(usuario)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Excluir ${usuario.nome}`}
-                    hitSlop={4}
-                    style={({ pressed }) => [styles.excluir, pressed && { opacity: 0.6 }]}
-                  >
-                    <Ionicons
-                      name={ICONE.excluir}
-                      size={layout.icone['2']}
-                      color={cores.estado.erroTexto}
-                    />
-                  </Pressable>
+                  {usuario.ativo !== false ? (
+                    <Pressable
+                      onPress={() => confirmarDesativar(usuario)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Desativar ${usuario.nome}`}
+                      hitSlop={4}
+                      style={({ pressed }) => [styles.desativar, pressed && { opacity: 0.6 }]}
+                    >
+                      <Ionicons
+                        name="person-remove-outline"
+                        size={layout.icone['2']}
+                        color={cores.estado.erroTexto}
+                      />
+                    </Pressable>
+                  ) : null}
                 </View>
               );
             })}
@@ -351,7 +362,14 @@ const styles = StyleSheet.create({
     backgroundColor: cores.superficie.azul,
   },
   promoverTexto: { ...tipografia.legenda, color: cores.marca.azulEscuro },
-  excluir: {
+  inativo: {
+    paddingHorizontal: espaco['2'],
+    paddingVertical: espaco['1'],
+    borderRadius: raio.pill,
+    backgroundColor: cores.estado.erroFundo,
+  },
+  inativoTexto: { ...tipografia.legenda, color: cores.estado.erroTexto },
+  desativar: {
     width: 40,
     height: 40,
     borderRadius: raio.pill,

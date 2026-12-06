@@ -9,6 +9,7 @@ export type UsuarioAdmin = {
   nascimento?: string | null;
   cidade?: string | null;
   dataCriacao?: string;
+  ativo?: boolean;
 };
 
 /**
@@ -37,7 +38,8 @@ export async function buscarUsuario(id: number): Promise<UsuarioAdmin> {
   return await apiRequest(`/usuarios/${id}`);
 }
 
-export async function deletarUsuario(id: number): Promise<void> {
+/** Desativa a conta. Nada é apagado: ocorrências e histórico permanecem. */
+export async function desativarUsuario(id: number): Promise<void> {
   await apiRequest(`/usuarios/${id}`, { method: 'DELETE' });
 }
 
