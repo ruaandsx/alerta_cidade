@@ -9,9 +9,8 @@ import { estaLogado, getUsuarioLogado } from './src/services/auth';
 // ── Telas de autenticação ──────────────────────────────────────────────────────
 import WelcomeScreen              from './src/screens/WelcomeScreen';
 import LoginScreen                from './src/screens/LoginScreen';
-import GoogleLoginScreen          from './src/screens/GoogleLoginScreen';
-import PhoneLoginScreen           from './src/screens/PhoneLoginScreen';
 import RegisterScreen             from './src/screens/RegisterScreen';
+import CompleteRegisterScreen     from './src/screens/CompleteRegisterScreen';
 import ForgotPasswordPhoneScreen from './src/screens/ForgotPasswordScreen';
 import RegisterSuccessScreen      from './src/screens/RegisterSuccessScreen';
 import LoginSuccessScreen         from './src/screens/LoginSuccessScreen';
@@ -42,9 +41,8 @@ const Stack = createNativeStackNavigator();
 export type RootStackParamList = {
   Welcome: undefined;
   Login: undefined;
-  GoogleLogin: undefined;
-  PhoneLogin: undefined;
   Cadastro: undefined;
+  CompleteRegister: undefined;
   EsqueciSenha: undefined;
   CadastroSucess: { email?: string } | undefined;
   LoginSucess: undefined;
@@ -76,7 +74,11 @@ export default function App() {
       try {
         if (await estaLogado()) {
           const usuario = await getUsuarioLogado();
-          setRotaInicial(usuario?.role === 'ADMIN' ? 'AdminHome' : 'Home');
+          if (usuario?.precisaTrocarSenha) {
+            setRotaInicial('MeusDados');
+          } else {
+            setRotaInicial(usuario?.role === 'ADMIN' ? 'AdminHome' : 'Home');
+          }
         } else {
           setRotaInicial('Welcome');
         }
@@ -90,7 +92,7 @@ export default function App() {
     return (
       <View style={styles.boot}>
         <Text style={styles.bootMarca}>Observa Cidade</Text>
-        <ActivityIndicator color="#1565c0" />
+        <ActivityIndicator color="#1d4ed8" />
       </View>
     );
   }
@@ -106,9 +108,8 @@ export default function App() {
           {/* ── AUTENTICAÇÃO ── */}
           <Stack.Screen name="Welcome"        component={WelcomeScreen} />
           <Stack.Screen name="Login"          component={LoginScreen} />
-          <Stack.Screen name="GoogleLogin"    component={GoogleLoginScreen} />
-          <Stack.Screen name="PhoneLogin"     component={PhoneLoginScreen} />
           <Stack.Screen name="Cadastro"       component={RegisterScreen} />
+          <Stack.Screen name="CompleteRegister" component={CompleteRegisterScreen} />
           <Stack.Screen name="EsqueciSenha"   component={ForgotPasswordPhoneScreen} />
           <Stack.Screen name="CadastroSucess" component={RegisterSuccessScreen} />
           <Stack.Screen name="LoginSucess"    component={LoginSuccessScreen} />
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
-    backgroundColor: '#fff',
+    backgroundColor: '#f5f7fb',
   },
-  bootMarca: { fontSize: 20, fontWeight: '800', color: '#1565c0' },
+  bootMarca: { fontSize: 20, fontWeight: '800', color: '#1d4ed8' },
 });

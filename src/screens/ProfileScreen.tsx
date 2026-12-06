@@ -98,7 +98,7 @@ export default function ProfileScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   scroll: {
     paddingHorizontal: espaco['4'],
     paddingBottom: espaco['8'],

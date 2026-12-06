@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Tipos e bundle (Node 20)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Checar tipos
+        run: npx tsc --noEmit
+
+      - name: Validar configuração do Expo
+        run: npx expo config --type public
+
+      - name: Gerar bundle Android
+        run: npx expo export --platform android --output-dir dist-ci
+        env:
+          EXPO_PUBLIC_API_URL: https://api.exemplo.invalid
+
+  segredos:
+    name: Gitleaks (arquivos versionados)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Fase 0: o histórico ainda contém credenciais antigas que o dono precisa
+      # rotacionar e limpar. Até lá, o CI varre apenas os arquivos versionados
+      # para impedir novos vazamentos. Depois da limpeza, troque para
+      # `gitleaks detect --source . --redact` (histórico completo).
+      - name: Baixar gitleaks
+        run: |
+          curl -sSfL \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz \
+            -o gitleaks.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Escanear segredos
+        run: ./gitleaks detect --source . --no-git --redact --verbose

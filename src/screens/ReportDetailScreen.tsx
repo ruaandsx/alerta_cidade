@@ -18,7 +18,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import BlocoLocalizacao from '../components/BlocoLocalizacao';
 import Botao from '../components/Botao';
 import Header from '../components/Header';
-import { SeloStatus, SeloUrgencia } from '../components/Selos';
+import { SeloAtraso, SeloStatus, SeloUrgencia } from '../components/Selos';
 import {
   FONTE_MAXIMA,
   cores,
@@ -28,19 +28,19 @@ import {
   raio,
   tipografia,
 } from '../theme/tokens';
-import { ICONE, iconeCategoria } from '../theme/icones';
+import { ICONE, iconeOcorrencia } from '../theme/icones';
 import {
   deletarOcorrencia,
   buscarOcorrencia,
   listarComentarios,
   criarComentario,
   Ocorrencia,
-  tituloCategoria,
+  tituloOcorrencia,
+  dataPrazo,
   rotuloStatus,
   corStatus,
 } from '../services/ocorrenciaService';
 import { fonteImagem, FonteImagem } from '../services/api';
-import { getUsuarioLogado } from '../services/auth';
 
 export default function ReportDetailScreen({ route, navigation }: any) {
   const inicial: Ocorrencia = route?.params?.item || {};
@@ -49,17 +49,9 @@ export default function ReportDetailScreen({ route, navigation }: any) {
   const [comentarios, setComentarios] = useState<any[]>([]);
   const [novoComentario, setNovoComentario] = useState('');
   const [carregando, setCarregando] = useState(false);
-  const [usuario, setUsuario] = useState<{ id?: number; role?: string } | null>(null);
 
-  useEffect(() => {
-    getUsuarioLogado()
-      .then((u) => setUsuario(u ? { id: u.id, role: u.role } : null))
-      .catch(() => setUsuario(null));
-  }, []);
-
-  const donoId = item.usuarioId ?? item.usuario?.id;
-  const podeGerenciar =
-    usuario?.role === 'ADMIN' || (!!usuario?.id && !!donoId && usuario.id === donoId);
+  const podeEditar = !!item.podeEditar;
+  const podeExcluir = !!item.podeExcluir;
 
   useEffect(() => {
     carregar();
@@ -140,7 +132,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
         }
         onVoltar={() => navigation?.goBack?.()}
         acoes={
-          podeGerenciar ? (
+          podeExcluir ? (
             <Pressable
               onPress={apagar}
               accessibilityRole="button"
@@ -163,7 +155,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
           {imagem ? (
             <Image source={imagem} style={styles.imagem} onError={() => setImagem(null)} />
           ) : (
-            <Ionicons name={iconeCategoria(item.categoria)} size={48} color={cores.marca.azul} />
+            <Ionicons name={iconeOcorrencia(item)} size={48} color={cores.marca.azul} />
           )}
 
           {carregando && (
@@ -175,13 +167,20 @@ export default function ReportDetailScreen({ route, navigation }: any) {
 
         <View style={styles.card}>
           <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.cardTitulo}>
-            {tituloCategoria(item.categoria)}
+            {tituloOcorrencia(item)}
           </Text>
 
           <View style={styles.selosLinha}>
             <SeloStatus status={item.status} />
             <SeloUrgencia urgencia={item.urgencia} />
+            <SeloAtraso atrasada={item.atrasada} />
           </View>
+
+          {item.secretaria?.nome ? (
+            <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.secretaria}>
+              {item.secretaria.nome}
+            </Text>
+          ) : null}
 
           <View style={styles.campoBloco}>
             <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
@@ -191,6 +190,35 @@ export default function ReportDetailScreen({ route, navigation }: any) {
               {item.descricao || 'Sem descrição'}
             </Text>
           </View>
+
+          {item.prazo ? (
+            <View style={styles.campoBloco}>
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
+                Prazo de resposta
+              </Text>
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.texto}>
+                {dataPrazo(item.prazo)}
+              </Text>
+            </View>
+          ) : null}
+
+          {!!item.respostas?.length && (
+            <View style={styles.respostas}>
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
+                Informações do formulário
+              </Text>
+              {item.respostas.map((resposta) => (
+                <View key={resposta.chave} style={styles.respostaItem}>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.respostaRotulo}>
+                    {resposta.rotulo}
+                  </Text>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.texto}>
+                    {resposta.valor}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           <View style={styles.linhaDupla}>
             <View style={styles.campoBloco}>
@@ -204,13 +232,13 @@ export default function ReportDetailScreen({ route, navigation }: any) {
               </Text>
             </View>
 
-            {!!item.usuario?.nome && (
+            {!!item.autor?.nomeExibicao && (
               <View style={styles.campoBloco}>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
                   Registrada por
                 </Text>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.texto}>
-                  {item.usuario.nome}
+                  {item.autor.nomeExibicao}
                 </Text>
               </View>
             )}
@@ -269,7 +297,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
             <View key={c.id || index} style={styles.comentarioRow}>
               <View style={styles.avatar}>
                 <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avatarTexto}>
-                  {(c.usuario?.nome || 'U').substring(0, 2).toUpperCase()}
+                  {(c.autor?.nomeExibicao || 'U').substring(0, 2).toUpperCase()}
                 </Text>
               </View>
 
@@ -280,7 +308,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
                     numberOfLines={1}
                     style={styles.comentarioNome}
                   >
-                    {c.usuario?.nome || 'Usuário'}
+                    {c.autor?.nomeExibicao || 'Usuário'}
                   </Text>
                   <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.comentarioData}>
                     {c.dataCriacao ? new Date(c.dataCriacao).toLocaleDateString('pt-BR') : ''}
@@ -317,20 +345,24 @@ export default function ReportDetailScreen({ route, navigation }: any) {
           </View>
         </View>
 
-        {podeGerenciar && (
+        {(podeEditar || podeExcluir) && (
           <View style={styles.acoesFinais}>
-            <Botao
-              titulo="Editar ocorrência"
-              icone={ICONE.editar}
-              onPress={() => navigation?.navigate('NewReport', { ocorrencia: item })}
-            />
+            {podeEditar && (
+              <Botao
+                titulo="Editar ocorrência"
+                icone={ICONE.editar}
+                onPress={() => navigation?.navigate('NewReport', { ocorrencia: item })}
+              />
+            )}
 
-            <Botao
-              titulo="Apagar ocorrência"
-              icone={ICONE.excluir}
-              variante="destrutivo"
-              onPress={apagar}
-            />
+            {podeExcluir && (
+              <Botao
+                titulo="Apagar ocorrência"
+                icone={ICONE.excluir}
+                variante="destrutivo"
+                onPress={apagar}
+              />
+            )}
           </View>
         )}
       </ScrollView>
@@ -339,7 +371,7 @@ export default function ReportDetailScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   acaoExcluir: {
     width: 48,
     height: 48,
@@ -383,6 +415,10 @@ const styles = StyleSheet.create({
     ...elevacao[1],
   },
   cardTitulo: { ...tipografia.tituloSecao, color: cores.texto.principal },
+  secretaria: { ...tipografia.corpoPequeno, color: cores.texto.secundario },
+  respostas: { gap: espaco['3'] },
+  respostaItem: { gap: 2 },
+  respostaRotulo: { ...tipografia.rotulo, color: cores.texto.secundario },
   selosLinha: {
     flexDirection: 'row',
     alignItems: 'center',

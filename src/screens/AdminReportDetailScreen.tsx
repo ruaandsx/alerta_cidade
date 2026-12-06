@@ -18,7 +18,7 @@ import BlocoLocalizacao from '../components/BlocoLocalizacao';
 import Botao from '../components/Botao';
 import Campo from '../components/Campo';
 import Header from '../components/Header';
-import { SeloStatus, SeloUrgencia } from '../components/Selos';
+import { SeloAtraso, SeloStatus, SeloUrgencia } from '../components/Selos';
 import {
   FONTE_MAXIMA,
   cores,
@@ -28,7 +28,7 @@ import {
   raio,
   tipografia,
 } from '../theme/tokens';
-import { ICONE, iconeCategoria } from '../theme/icones';
+import { ICONE, iconeOcorrencia } from '../theme/icones';
 import {
   atualizarStatusOcorrencia,
   buscarOcorrencia,
@@ -36,7 +36,8 @@ import {
   listarComentarios,
   deletarOcorrencia,
   Ocorrencia,
-  tituloCategoria,
+  tituloOcorrencia,
+  dataPrazo,
   rotuloStatus,
   rotuloUrgencia,
   type StatusOcorrencia,
@@ -198,11 +199,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
           {imagem ? (
             <Image source={imagem} style={styles.imagemReal} />
           ) : (
-            <Ionicons
-              name={iconeCategoria(item.categoria)}
-              size={48}
-              color={cores.marca.azul}
-            />
+            <Ionicons name={iconeOcorrencia(item)} size={48} color={cores.marca.azul} />
           )}
         </View>
 
@@ -210,15 +207,16 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
           <View style={styles.statusLinha}>
             <SeloStatus status={item.status} />
             <SeloUrgencia urgencia={item.urgencia} />
+            <SeloAtraso atrasada={item.atrasada} />
           </View>
 
           <View style={styles.infoGrade}>
             <View style={styles.infoItem}>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
-                Categoria
+                {item.servico ? 'Serviço' : 'Categoria'}
               </Text>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.valor}>
-                {tituloCategoria(item.categoria)}
+                {tituloOcorrencia(item)}
               </Text>
             </View>
 
@@ -231,12 +229,34 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
               </Text>
             </View>
 
+            {item.secretaria?.nome ? (
+              <View style={styles.infoItem}>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
+                  Secretaria
+                </Text>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.valor}>
+                  {item.secretaria.nome}
+                </Text>
+              </View>
+            ) : null}
+
+            {item.prazo ? (
+              <View style={styles.infoItem}>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
+                  Prazo
+                </Text>
+                <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.valor}>
+                  {dataPrazo(item.prazo)}
+                </Text>
+              </View>
+            ) : null}
+
             <View style={styles.infoItem}>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
                 Criada por
               </Text>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.valor}>
-                {item.usuario?.nome || item.usuarioNome || 'Usuário'}
+                {item.autor?.nomeExibicao || 'Usuário'}
               </Text>
             </View>
 
@@ -245,7 +265,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
                 Contato
               </Text>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.valor}>
-                {item.usuario?.email || 'Sem e-mail'}
+                {item.contatoAutor?.email || 'Sem e-mail'}
               </Text>
             </View>
           </View>
@@ -307,6 +327,21 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
             {item.descricao || 'Sem descrição'}
           </Text>
 
+          {!!item.respostas?.length && (
+            <View style={styles.respostas}>
+              {item.respostas.map((resposta) => (
+                <View key={resposta.chave} style={styles.respostaItem}>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.rotulo}>
+                    {resposta.rotulo}
+                  </Text>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.descricao}>
+                    {resposta.valor}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+
           <BlocoLocalizacao
             rua={item.rua}
             bairro={item.bairro}
@@ -347,7 +382,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
               <View key={c.id || i} style={styles.comentario}>
                 <View style={styles.avatar}>
                   <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avatarTexto}>
-                    {(c.usuario?.nome || 'U').substring(0, 2).toUpperCase()}
+                    {(c.autor?.nomeExibicao || 'U').substring(0, 2).toUpperCase()}
                   </Text>
                 </View>
 
@@ -358,7 +393,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
                       numberOfLines={1}
                       style={styles.comentarioNome}
                     >
-                      {c.usuario?.nome || 'Usuário'}
+                      {c.autor?.nomeExibicao || 'Usuário'}
                     </Text>
                     <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.comentarioData}>
                       {c.dataCriacao ? new Date(c.dataCriacao).toLocaleString('pt-BR') : ''}
@@ -380,7 +415,7 @@ export default function AdminReportDetailScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   acaoExcluir: {
     width: 48,
     height: 48,
@@ -439,6 +474,8 @@ const styles = StyleSheet.create({
   },
   acaoBotaoTexto: { ...tipografia.rotulo },
   descricao: { ...tipografia.corpo, color: cores.texto.principal },
+  respostas: { gap: espaco['3'] },
+  respostaItem: { gap: 2 },
   vazio: { ...tipografia.corpoPequeno, color: cores.texto.secundario },
   comentarios: { gap: espaco['4'] },
   comentario: { flexDirection: 'row', gap: espaco['2'] },

@@ -6,67 +6,72 @@ import type { TextStyle, ViewStyle } from 'react-native';
  * Regra: nenhum hexadecimal, tamanho de fonte, raio ou espaçamento solto
  * fora deste arquivo. As telas importam daqui.
  *
- * Contraste calculado pela fórmula do WCAG 2.1:
- *   (L1 + 0,05) / (L2 + 0,05), L = 0,2126R + 0,7152G + 0,0722B (linearizado)
+ * Paleta aprovada em 05/12/2026 (design-referencia/GUIA-VISUAL.md):
+ * fundo #f5f7fb, cartão branco com borda #e7eaf0, um azul só para ação
+ * (#1d4ed8) e nenhuma sombra. Contraste conferido pela fórmula do WCAG 2.1.
  */
 
 // ── Cores ─────────────────────────────────────────────────────────────────────
 
 export const cores = {
   marca: {
-    /** #1565c0 — 5,75:1 sobre superficie. Botão primário, links, item ativo. */
-    azul: '#1565c0',
-    /** #0d47a1 — 8,63:1 sobre superficie. Texto sobre superficie-azul, pressed. */
-    azulEscuro: '#0d47a1',
-    /** #c8860a — 3,06:1. Só texto grande (>= 24 px) ou decorativo. */
-    dourado: '#c8860a',
-    /** #8a5a00 — 5,93:1. Dourado para texto pequeno. */
-    douradoTexto: '#8a5a00',
-    /** #7ec8e3 — fundo do splash, do ícone e da abertura. */
-    agua: '#7ec8e3',
+    /** #1d4ed8 — 6,4:1 sobre branco. Botão primário, links, item ativo. */
+    azul: '#1d4ed8',
+    /** #1e3a8a — 9,7:1 sobre branco. Texto sobre superfície azul e pressed. */
+    azulEscuro: '#1e3a8a',
+    /** A marca usa um azul só; o dourado antigo foi descontinuado. */
+    dourado: '#1d4ed8',
+    /** #1e3a8a — texto de apoio da marca. */
+    douradoTexto: '#1e3a8a',
+    /** #eef3ff — fundo suave da abertura e de destaques informativos. */
+    agua: '#eef3ff',
   },
 
   superficie: {
-    /** #ffffff — fundo padrão de tela e card. */
+    /** #ffffff — cartão, campo, header e barra inferior. */
     base: '#ffffff',
-    /** #f8fafc — pressed de card, fundo de linha. */
-    suave: '#f8fafc',
+    /** #f5f7fb — fundo padrão das telas. */
+    fundo: '#f5f7fb',
+    /** #ffffff — cartão sobre o fundo da tela. */
+    cartao: '#ffffff',
+    /** #f5f7fb — pressed de card, fundo de linha. */
+    suave: '#f5f7fb',
     /** #f1f5f9 — chip não selecionado, botão de ícone, fundo de campo de chat. */
     media: '#f1f5f9',
-    /** #e0f2fe — selecionado, destaque informativo, botão de mapa. */
-    azul: '#e0f2fe',
-    /** #f5f0dc — creme da abertura e das telas de sucesso. */
-    destaque: '#f5f0dc',
+    /** #eef3ff — selecionado, destaque informativo, botão de mapa. */
+    azul: '#eef3ff',
+    /** #eef3ff — destaque informativo no novo visual. */
+    destaque: '#eef3ff',
   },
 
   texto: {
-    /** #1a1a2e — 17,06:1. Texto principal e títulos. */
-    principal: '#1a1a2e',
-    /** #475569 — 7,58:1. Texto secundário, rótulo de campo. */
+    /** #0f172a — 17,9:1. Texto principal e títulos. */
+    principal: '#0f172a',
+    /** #475569 — 7,6:1. Texto de apoio e valores. */
     secundario: '#475569',
-    /** #64748b — 4,76:1. Placeholder e texto auxiliar. */
+    /** #64748b — 4,8:1. Rótulos, placeholder e texto auxiliar. */
     placeholder: '#64748b',
     /** #ffffff — texto sobre marca-azul e sobre erro. */
     inverso: '#ffffff',
-    /** #1a3a5c — 6,24:1 sobre marca-agua. Texto sobre o fundo da abertura. */
-    sobreAgua: '#1a3a5c',
+    /** #0f172a — texto sobre o fundo suave da abertura. */
+    sobreAgua: '#0f172a',
   },
 
   borda: {
-    /** #e2e8f0 — 1,23:1. Divisória decorativa; nunca é a única indicação de campo. */
-    suave: '#e2e8f0',
-    /** #7a8798 — 3,65:1. Borda de campo e de card clicável (passa como gráfico). */
-    forte: '#7a8798',
-    /** #e8dfc0 — borda do creme, para o botão de destaque não sumir no branco. */
-    destaque: '#e8dfc0',
+    /** #e7eaf0 — divisória e borda de cartão. */
+    suave: '#e7eaf0',
+    /** #d6dbe4 — borda de campo e de card clicável. */
+    forte: '#d6dbe4',
+    /** #d6dbe4 — borda do bloco de destaque. */
+    destaque: '#d6dbe4',
   },
 
   /** Par de cores de cada status: fundo suave, texto 4,5:1+ e cor gráfica. */
   status: {
-    recebido: { fundo: '#dbeafe', texto: '#1e3a8a', grafico: '#2563eb' },
-    analise: { fundo: '#fef3c7', texto: '#78350f', grafico: '#d97706' },
-    andamento: { fundo: '#ede9fe', texto: '#4c1d95', grafico: '#7c3aed' },
-    resolvido: { fundo: '#dcfce7', texto: '#14532d', grafico: '#16a34a' },
+    recebido: { fundo: '#e0ecff', texto: '#1e40af', grafico: '#1d4ed8' },
+    analise: { fundo: '#fef3c7', texto: '#92400e', grafico: '#b45309' },
+    andamento: { fundo: '#f3e8ff', texto: '#6b21a8', grafico: '#7c3aed' },
+    resolvido: { fundo: '#dcfce7', texto: '#166534', grafico: '#16a34a' },
   },
 
   /** Urgência usa texto e ícone nesta cor; o fundo é sempre superficie. */
@@ -76,42 +81,52 @@ export const cores = {
     alta: '#b91c1c',
   },
 
+  /** Marca "sensível": fundo lilás, texto 6,2:1. */
+  sensivel: {
+    fundo: '#f3e8ff',
+    texto: '#6b21a8',
+  },
+
+  /** Atraso: fundo vermelho claro, texto 6,5:1. */
+  atraso: {
+    fundo: '#fee2e2',
+    texto: '#991b1b',
+  },
+
   estado: {
     erroFundo: '#fee2e2',
     erroBorda: '#b91c1c',
     erroTexto: '#991b1b',
     sucessoFundo: '#dcfce7',
-    sucessoTexto: '#14532d',
+    sucessoTexto: '#166534',
     sucessoGrafico: '#16a34a',
     avisoFundo: '#fef3c7',
-    avisoTexto: '#78350f',
-    avisoGrafico: '#d97706',
-    desabilitadoFundo: '#e2e8f0',
-    desabilitadoTexto: '#475569',
-    desabilitadoBorda: '#cbd5e1',
+    avisoTexto: '#92400e',
+    avisoGrafico: '#b45309',
+    desabilitadoFundo: '#f1f5f9',
+    desabilitadoTexto: '#64748b',
+    desabilitadoBorda: '#d6dbe4',
   },
 } as const;
 
 // ── Contraste documentado (calculado, não estimado) ──────────────────────────
 
 export const contraste = {
-  'texto-principal/superficie': '17,1:1',
+  'texto-principal/superficie': '17,9:1',
   'texto-secundario/superficie': '7,6:1',
   'texto-placeholder/superficie': '4,8:1',
-  'texto-inverso/marca-azul': '5,8:1',
-  'texto-inverso/marca-azul-escuro': '8,6:1',
-  'marca-azul/superficie': '5,8:1',
-  'marca-azul-escuro/superficie-azul': '7,5:1',
-  'marca-dourado/superficie (só texto grande)': '3,1:1',
-  'marca-dourado-texto/superficie': '5,9:1',
-  'borda-forte/superficie': '3,7:1',
-  'desabilitado-texto/desabilitado-fundo': '6,2:1',
-  'erro-texto/erro-fundo': '6,8:1',
+  'texto-inverso/marca-azul': '6,4:1',
+  'texto-inverso/marca-azul-escuro': '9,7:1',
+  'marca-azul/superficie': '6,4:1',
+  'marca-azul-escuro/superficie-azul': '8,1:1',
+  'borda-forte/superficie': '1,4:1 (decorativa; o rótulo identifica o campo)',
+  'desabilitado-texto/desabilitado-fundo': '4,6:1',
+  'erro-texto/erro-fundo': '6,5:1',
   'sucesso-texto/sucesso-fundo': '8,3:1',
   'aviso-texto/aviso-fundo': '8,2:1',
-  'status-recebido': '8,5:1',
-  'status-analise': '8,2:1',
-  'status-andamento': '9,2:1',
+  'status-recebido': '7,9:1',
+  'status-analise': '7,4:1',
+  'status-andamento': '6,9:1',
   'status-resolvido': '8,3:1',
   'urgencia-baixa/superficie': '5,0:1',
   'urgencia-media/superficie': '5,0:1',
@@ -146,12 +161,14 @@ export const espaco = {
 // ── Raios ────────────────────────────────────────────────────────────────────
 
 export const raio = {
-  /** 8 — campo pequeno, miniatura, canto de balão. */
-  '1': 8,
-  /** 12 — botão, campo, bloco de erro. */
+  /** 10 — campo pequeno, miniatura, canto de balão. */
+  '1': 10,
+  /** 12 — botão e campo. */
   '2': 12,
-  /** 16 — card, seletor, imagem. */
+  /** 16 — cartão, seletor, imagem. */
   '3': 16,
+  /** 20 — cartão de destaque no app. */
+  '4': 20,
   /** 999 — selo, chip, botão redondo, avatar. */
   pill: 999,
 } as const;
@@ -177,8 +194,8 @@ export const tipografia = {
   display: estilo(32, 40, '700', -0.5),
   /** 28/34/700 — marca nas telas de entrada. */
   marca: estilo(28, 34, '700', -0.3),
-  /** 24/32/700 — título de tela e valor de estatística. */
-  tituloTela: estilo(24, 32, '700'),
+  /** 22/30/700 — título de tela do app (guia visual). */
+  tituloTela: estilo(22, 30, '700', -0.44),
   /** 20/28/600 — subtítulo de tela de entrada. */
   subtitulo: estilo(20, 28, '600'),
   /** 18/24/700 — título de seção e do header. */
@@ -202,35 +219,23 @@ export const tipografia = {
 /** Fonte do sistema ampliada até 1,3x sem cortar: usar em todo Text. */
 export const FONTE_MAXIMA = 1.3;
 
-// ── Elevação (3 níveis) ──────────────────────────────────────────────────────
+// ── Elevação (o novo visual não usa sombra) ──────────────────────────────────
 
 export const elevacao: Record<0 | 1 | 2, ViewStyle> = {
   0: { elevation: 0 },
-  1: {
-    elevation: 1,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 2,
-  },
-  2: {
-    elevation: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-  },
+  1: { elevation: 0 },
+  2: { elevation: 0 },
 };
 
 // ── Estados ──────────────────────────────────────────────────────────────────
 
 export const estados = {
-  /** Pressed de superfície sólida. 4,63:1 no botão primário, ainda passa. */
+  /** Pressed de superfície sólida. 6,4:1 no botão primário, ainda passa. */
   pressedOpacidade: 0.85,
   /** Borda de campo em foco e de item selecionado. */
   focoBorda: 2,
   /** Borda de campo padrão. */
-  bordaPadrao: 2,
+  bordaPadrao: 1,
   /** Duração máxima de feedback visual. */
   toqueMs: 120,
 } as const;

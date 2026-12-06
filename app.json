@@ -23,17 +23,22 @@
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.CAMERA"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#7ec8e3"
+        "backgroundColor": "#f5f7fb"
       }
     },
     "plugins": [
-      "expo-image-picker",
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false,
+          "photosPermission": "O Observa Cidade acessa suas fotos para anexar à ocorrência.",
+          "cameraPermission": "O Observa Cidade usa a câmera para fotografar a ocorrência."
+        }
+      ],
       "expo-location",
       "expo-secure-store",
       "expo-status-bar",
@@ -42,7 +47,7 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#7ec8e3",
+          "backgroundColor": "#f5f7fb",
           "imageWidth": 200
         }
       ],
@@ -50,15 +55,12 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ]
     ],
     "extra": {
-      "apiPort": 8082,
-      "apiUrl": "http://192.168.1.63:8082",
-      "apiUrlAlternativa": "http://192.168.1.63:8080",
       "eas": {
         "projectId": "f67e02d9-7917-4ab7-806d-4537881ff60e"
       }

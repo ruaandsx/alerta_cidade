@@ -1,0 +1,16 @@
+title = "Observa Cidade — app"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Dependências, builds e arquivos gerados; não são código do projeto"
+paths = [
+  '''node_modules/.*''',
+  '''dist/.*''',
+  '''dist-ci/.*''',
+  '''\.expo/.*''',
+  '''android/.*''',
+  '''ios/.*''',
+  '''package-lock\.json''',
+]

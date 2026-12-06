@@ -7,10 +7,11 @@ import BarraInferior from '../components/BarraInferior';
 import Botao from '../components/Botao';
 import Header from '../components/Header';
 import { FONTE_MAXIMA, cores, elevacao, espaco, layout, raio, tipografia } from '../theme/tokens';
-import { ICONE, iconeCategoria } from '../theme/icones';
+import { ICONE, iconeOcorrencia } from '../theme/icones';
 import {
   enderecoOcorrencia,
-  tituloCategoria,
+  tituloOcorrencia,
+  dataPrazo,
   type Ocorrencia,
 } from '../services/ocorrenciaService';
 
@@ -63,14 +64,14 @@ export default function ReportSuccessScreen({ navigation, route }: Props) {
           <View style={styles.cardTopo}>
             <View style={styles.cardIcone}>
               <Ionicons
-                name={iconeCategoria(ocorrencia?.categoria)}
+                name={iconeOcorrencia(ocorrencia)}
                 size={layout.icone['3']}
                 color={cores.marca.azul}
               />
             </View>
             <View style={styles.cardTituloBloco}>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.cardTitulo}>
-                {tituloCategoria(ocorrencia?.categoria)}
+                {tituloOcorrencia(ocorrencia)}
               </Text>
               <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.cardProtocolo}>
                 {ocorrencia?.protocolo ? `Protocolo ${ocorrencia.protocolo}` : 'Registro confirmado'}
@@ -97,7 +98,9 @@ export default function ReportSuccessScreen({ navigation, route }: Props) {
           <View style={styles.linha}>
             <Ionicons name={ICONE.pendente} size={layout.icone['2']} color={cores.texto.secundario} />
             <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.linhaTexto}>
-              Previsão de resposta: até 5 dias úteis
+              {ocorrencia?.prazo
+                ? `Prazo de resposta: ${dataPrazo(ocorrencia.prazo)}`
+                : 'Acompanhe o prazo e o andamento pelo app'}
             </Text>
           </View>
         </View>
@@ -135,7 +138,7 @@ export default function ReportSuccessScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.superficie.base },
+  container: { flex: 1, backgroundColor: cores.superficie.fundo },
   scroll: {
     paddingHorizontal: espaco['4'],
     paddingTop: espaco['4'],

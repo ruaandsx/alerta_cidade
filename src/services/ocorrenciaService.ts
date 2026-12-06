@@ -13,13 +13,13 @@ export type UrgenciaOcorrencia = 'BAIXA' | 'MEDIA' | 'ALTA';
 
 export type StatusOcorrencia = 'RECEBIDO' | 'EM_ANALISE' | 'EM_ANDAMENTO' | 'RESOLVIDO';
 
-export type UsuarioResumo = {
-  id: number;
-  nome: string;
-  email: string;
-  role: string;
+export type AutorPublico = {
+  nomeExibicao: string;
+};
+
+export type ContatoAutor = {
+  email?: string | null;
   telefone?: string | null;
-  cidade?: string | null;
 };
 
 export type HistoricoOcorrencia = {
@@ -29,15 +29,26 @@ export type HistoricoOcorrencia = {
   statusAnteriorLabel?: string | null;
   statusNovoLabel?: string | null;
   observacao?: string | null;
-  usuarioId?: number | null;
   usuarioNome?: string | null;
   dataCriacao?: string;
+};
+
+export type RespostaOcorrencia = {
+  chave: string;
+  rotulo: string;
+  valor: string;
+};
+
+export type ServicoOcorrencia = {
+  id: number;
+  nome: string;
 };
 
 export type Ocorrencia = {
   id?: number;
   protocolo?: string;
-  categoria: CategoriaOcorrencia;
+  /** Fluxo antigo: nulo quando a ocorrência foi aberta por um serviço. */
+  categoria?: CategoriaOcorrencia | null;
   categoriaLabel?: string;
   descricao: string;
   rua?: string;
@@ -51,19 +62,31 @@ export type Ocorrencia = {
   statusLabel?: string;
   dataCriacao?: string;
   dataAtualizacao?: string;
-  usuario?: UsuarioResumo;
-  usuarioId?: number;
-  usuarioNome?: string;
+  autor?: AutorPublico;
+  contatoAutor?: ContatoAutor;
+  secretaria?: { id: number; nome: string } | null;
+  servico?: ServicoOcorrencia | null;
+  tipo?: string | null;
+  tipoLabel?: string | null;
+  /** Data-limite (AAAA-MM-DD) calculada pelo backend a partir do serviço. */
+  prazo?: string | null;
+  atrasada?: boolean;
+  respostas?: RespostaOcorrencia[];
+  podeEditar?: boolean;
+  podeExcluir?: boolean;
   temImagem?: boolean;
   imagemUrl?: string | null;
-  imagemBase64?: string | null;
   imagemContentType?: string;
   totalComentarios?: number;
   historico?: HistoricoOcorrencia[];
 };
 
 export type OcorrenciaPayload = {
-  categoria: CategoriaOcorrencia;
+  /** Obrigatória só no fluxo antigo, quando não há servicoId. */
+  categoria?: CategoriaOcorrencia;
+  servicoId?: number;
+  /** Respostas dos campos do serviço, por chave. */
+  respostas?: Record<string, string>;
   descricao: string;
   rua?: string;
   bairro?: string;
@@ -89,7 +112,8 @@ export type Comentario = {
   texto: string;
   dataCriacao?: string;
   ocorrenciaId?: number;
-  usuario?: UsuarioResumo;
+  autor?: AutorPublico;
+  podeExcluir?: boolean;
 };
 
 export type Notificacao = {
@@ -107,6 +131,9 @@ export type Estatisticas = {
   porStatus: Record<string, number>;
   porCategoria: Record<string, number>;
   porUrgencia: Record<string, number>;
+  porServico?: Record<string, number>;
+  porSecretaria?: Record<string, number>;
+  atrasadas?: number;
 };
 
 function queryString(filtros?: FiltroOcorrencias): string {
@@ -137,11 +164,8 @@ export async function listarMinhasOcorrencias(
   return extrairLista<Ocorrencia>(dados);
 }
 
-export async function buscarOcorrencia(
-  id: number,
-  incluirImagem = false,
-): Promise<Ocorrencia> {
-  return await apiRequest(`/ocorrencias/${id}?incluirImagem=${incluirImagem}`);
+export async function buscarOcorrencia(id: number): Promise<Ocorrencia> {
+  return await apiRequest(`/ocorrencias/${id}`);
 }
 
 export async function criarOcorrencia(payload: OcorrenciaPayload): Promise<Ocorrencia> {
@@ -275,8 +299,23 @@ export const COR_URGENCIA: Record<string, string> = {
   ALTA: cores.urgencia.alta,
 };
 
-export function tituloCategoria(categoria?: string): string {
+export function tituloCategoria(categoria?: string | null): string {
   return ROTULO_CATEGORIA[categoria || ''] || 'Ocorrência';
+}
+
+/** Título para exibição: o serviço do catálogo manda; a categoria é o legado. */
+export function tituloOcorrencia(item?: Ocorrencia | null): string {
+  return item?.servico?.nome?.trim() || tituloCategoria(item?.categoria);
+}
+
+/** Data-limite em DD/MM/AAAA, ou null quando não houver prazo. */
+export function dataPrazo(valor?: string | null): string | null {
+  if (!valor) return null;
+
+  const partes = valor.slice(0, 10).split('-');
+  if (partes.length !== 3) return null;
+
+  return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
 export function emojiCategoria(categoria?: string): string {
