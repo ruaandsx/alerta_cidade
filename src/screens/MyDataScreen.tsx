@@ -7,6 +7,7 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -52,6 +53,7 @@ export default function MyDataScreen({ navigation }: Props) {
   const [telefone, setTelefone] = useState('');
   const [dataNascimento, setDataNascimento] = useState('');
   const [cidade, setCidade] = useState('');
+  const [receberEmailAvisos, setReceberEmailAvisos] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erroNome, setErroNome] = useState('');
   const [erroData, setErroData] = useState('');
@@ -77,6 +79,7 @@ export default function MyDataScreen({ navigation }: Props) {
     setTelefone(mascaraCelular(usuario.telefone || ''));
     setDataNascimento(isoParaData(usuario.dataNascimento));
     setCidade(usuario.cidade || '');
+    setReceberEmailAvisos(usuario.receberEmailAvisos ?? true);
   }, [usuario]);
 
   useEffect(() => {
@@ -108,6 +111,7 @@ export default function MyDataScreen({ navigation }: Props) {
         telefone: telefone.trim() || undefined,
         dataNascimento: dataIso,
         cidade: cidade.trim() || undefined,
+        receberEmailAvisos,
       });
 
       await recarregarUsuario();
@@ -288,6 +292,20 @@ export default function MyDataScreen({ navigation }: Props) {
             </View>
           ) : null}
 
+          {!senhaProvisoria && usuario?.role === 'USER' && usuario?.emailVerificado === false ? (
+            <View style={styles.avisoPendente}>
+              <Ionicons
+                name="mail-unread-outline"
+                size={layout.icone['2']}
+                color={cores.estado.avisoTexto}
+              />
+              <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.avisoPendenteTexto}>
+                Seu e-mail ainda não foi confirmado. Confira a caixa de entrada e clique no link
+                que enviamos. Você pode usar o app normalmente enquanto isso.
+              </Text>
+            </View>
+          ) : null}
+
           {!senhaProvisoria ? (
             <>
               <View style={styles.formulario}>
@@ -361,6 +379,29 @@ export default function MyDataScreen({ navigation }: Props) {
                   icone={ICONE.localizacao}
                   capitalizacao="words"
                   acessibilidadeLabel="Cidade"
+                />
+              </View>
+
+              <View style={styles.preferenciaCard}>
+                <View style={styles.preferenciaIcone}>
+                  <Ionicons name="mail-outline" size={layout.icone['2']} color={cores.marca.azul} />
+                </View>
+
+                <View style={styles.preferenciaTexto}>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.senhaTitulo}>
+                    Avisos por e-mail
+                  </Text>
+                  <Text maxFontSizeMultiplier={FONTE_MAXIMA} style={styles.senhaDesc}>
+                    Receba por e-mail as mudanças e respostas das suas solicitações. E-mails de
+                    segurança, como recuperação de senha, continuam sendo enviados.
+                  </Text>
+                </View>
+
+                <Switch
+                  value={receberEmailAvisos}
+                  onValueChange={setReceberEmailAvisos}
+                  accessibilityLabel="Receber avisos por e-mail"
+                  trackColor={{ false: cores.borda.forte, true: cores.marca.azul }}
                 />
               </View>
 
@@ -590,6 +631,27 @@ const styles = StyleSheet.create({
     color: cores.estado.avisoTexto,
   },
   avisoPendenteConteudo: { flex: 1, gap: espaco['2'] },
+
+  preferenciaCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco['3'],
+    backgroundColor: cores.superficie.base,
+    borderRadius: raio['3'],
+    borderWidth: 1,
+    borderColor: cores.borda.suave,
+    padding: espaco['4'],
+  },
+  preferenciaIcone: {
+    width: 40,
+    height: 40,
+    borderRadius: raio['2'],
+    backgroundColor: cores.superficie.azul,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  preferenciaTexto: { flex: 1, gap: 2 },
 
   senhaCard: {
     backgroundColor: cores.superficie.base,
